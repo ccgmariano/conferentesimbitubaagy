@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IMB • OPS — Portal do Armazém</title>
+
+  <!-- Firebase SDK (Compat v10 - projeto carga-geral) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <!-- Tesseract.js v5: OCR 100% local no navegador (nenhuma imagem é enviada pela internet) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #cbd5e1;
+      --border-light: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --dark: #0f172a;
+      --dark-hover: #1e293b;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --accent-soft: #f0f9ff;
+      --accent-border: #bae6fd;
+      --success: #16a34a;
+      --success-hover: #15803d;
+      --success-soft: #f0fdf4;
+      --success-border: #bbf7d0;
+      --warning: #b45309;
+      --warning-soft: #fefce8;
+      --warning-border: #fde047;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --radius: 14px;
+      --radius-sm: 9px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 25px rgba(15, 23, 42, 0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .login-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: linear-gradient(145deg, #0f172a 0%, #1e293b 55%, #0f766e 100%);
+    }
+    .login-card {
+      background: var(--surface);
+      width: 100%;
+      max-width: 440px;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.28);
+    }
+    .login-brand { text-align: center; margin-bottom: 20px; }
+    .brand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #0d9488;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 7px;
+      margin-bottom: 10px;
+    }
+    .login-brand h1 { font-size: 20px; color: var(--dark); font-weight: 800; }
+    .login-brand p { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-2);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-light);
+      margin-bottom: 18px;
+    }
+    .auth-tab-btn {
+      padding: 8px 10px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .auth-tab-btn.active { background: var(--dark); color: #fff; }
+
+    .topbar {
+      background: var(--dark);
+      color: #fff;
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+    }
+    .topbar-left { display: flex; align-items: center; gap: 12px; }
+    .imb-badge {
+      background: #0d9488;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.04em;
+      padding: 6px 10px;
+      border-radius: 7px;
+      white-space: nowrap;
+    }
+    .topbar-titles h1 { font-size: 15px; font-weight: 800; color: #fff; line-height: 1.2; }
+    .topbar-titles p { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .user-info { text-align: right; line-height: 1.2; }
+    .user-info .u-email { font-size: 12px; font-weight: 700; color: #f8fafc; display: block; }
+    .user-info .u-role { font-size: 10px; font-weight: 700; color: #5eead4; letter-spacing: 0.05em; text-transform: uppercase; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+    .card-title { font-size: 15px; font-weight: 800; color: var(--dark); }
+    .subtitle { font-size: 12px; color: var(--text-muted); }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+    label { font-size: 11px; font-weight: 700; color: var(--text-muted); }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      color: var(--text);
+      background: #fff;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-dark { background: var(--dark); color: #fff; }
+    .btn-dark:hover:not(:disabled) { background: var(--dark-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover:not(:disabled) { background: var(--success-hover); }
+    .btn-outline { background: #fff; border-color: var(--border); color: var(--text); }
+    .btn-soft-danger { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-border); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-sair {
+      background: rgba(255,255,255,0.1);
+      color: #f1f5f9;
+      border: 1px solid rgba(255,255,255,0.18);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .ocr-grid { display: grid; grid-template-columns: 1fr 1.25fr; gap: 16px; align-items: start; }
+    @media (max-width: 780px) { .ocr-grid { grid-template-columns: 1fr; } }
+    .dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 12px;
+      background: var(--surface-2);
+      padding: 22px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone-icon { font-size: 32px; margin-bottom: 6px; }
+    .dropzone-title { font-size: 14px; font-weight: 800; color: var(--dark); }
+    .dropzone-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+    .preview-img { max-width: 100%; max-height: 290px; border-radius: 8px; border: 1px solid var(--border); margin-top: 10px; object-fit: contain; background: #fff; }
+    .ocr-progress-wrap { margin-top: 10px; background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; }
+    .ocr-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #0284c7, #0d9488); transition: width 0.2s ease; }
+    .ocr-status-txt { font-size: 12px; font-weight: 700; color: #0369a1; margin-top: 6px; text-align: center; }
+
+    .badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge-teal { background: #ccfbf1; color: #0f766e; }
+    .badge-green { background: #dcfce7; color: #15803d; }
+    .badge-amber { background: #fef3c7; color: #b45309; }
+
+    .alert { padding: 10px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
+    .alert-err { background: var(--danger-soft); color: #991b1b; border: 1px solid var(--danger-border); }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: 10px; background: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #f8fafc; color: var(--text-muted); font-weight: 700; text-transform: uppercase; font-size: 11px; padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border-light); white-space: nowrap; }
+    td { padding: 8px 10px; border-bottom: 1px solid #f1f5f9; white-space: nowrap; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .hidden { display: none !important; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    #toastContainer { position: fixed; bottom: 18px; right: 18px; z-index: 200; display: flex; flex-direction: column; gap: 8px; }
+    .toast { background: var(--dark); color: #fff; padding: 11px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow-md); }
+    .toast.success { background: var(--success-hover); }
+    .toast.error { background: var(--danger); }
+  </style>
+</head>
+<body>
+
+<div id="authView" class="login-wrapper">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="brand-pill">🏭 PORTAL ARMAZÉM • IMB</div>
+      <h1>Envio Eletrônico de Tickets</h1>
+      <p>Leitura local de prints (zero envio de imagem)</p>
+    </div>
+
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab-btn active" id="tabLoginBtn" onclick="trocarModoAuth('login')">Entrar</button>
+      <button type="button" class="auth-tab-btn" id="tabCadBtn" onclick="trocarModoAuth('cadastro')">Cadastro Armazém</button>
+    </div>
+
+    <div id="authError" class="alert alert-err hidden"></div>
+
+    <form id="formLogin">
+      <div class="form-group">
+        <label for="loginEmail">E-mail</label>
+        <input type="email" id="loginEmail" required placeholder="operador@armazem.com" autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label for="loginPass">Senha</label>
+        <input type="password" id="loginPass" required placeholder="••••••••" autocomplete="current-password" />
+      </div>
+      <button type="submit" id="btnLogin" class="btn btn-dark" style="width:100%;margin-top:6px;">Entrar no Portal</button>
+    </form>
+
+    <form id="formCadastro" class="hidden">
+      <div class="form-group">
+        <label for="cadArmazemSel">Armazém / Terminal *</label>
+        <select id="cadArmazemSel" required onchange="toggleOutroArmazem()">
+          <option value="TERFER">TERFER (Fertisanta)</option>
+          <option value="SANRY">SANRY (Redex)</option>
+          <option value="A11">A11 (MGRANEIS)</option>
+          <option value="OUTRO">Outro Terminal...</option>
+        </select>
+      </div>
+      <div class="form-group hidden" id="wrapOutroArmazem">
+        <label for="cadArmazemOutro">Nome do Terminal *</label>
+        <input type="text" id="cadArmazemOutro" placeholder="Ex: MIRIM, TRANZAPE..." style="text-transform:uppercase;" />
+      </div>
+      <div class="form-group">
+        <label for="cadNome">Nome Completo *</label>
+        <input type="text" id="cadNome" required placeholder="Seu nome completo" />
+      </div>
+      <div class="form-grid" style="margin-bottom:0;">
+        <div class="form-group">
+          <label for="cadCpf">CPF *</label>
+          <input type="text" id="cadCpf" required placeholder="000.000.000-00" />
+        </div>
+        <div class="form-group">
+          <label for="cadCelular">Celular / WhatsApp *</label>
+          <input type="text" id="cadCelular" required placeholder="(48) 99999-9999" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="cadEmail">E-mail *</label>
+        <input type="email" id="cadEmail" required placeholder="operador@armazem.com" />
+      </div>
+      <div class="form-group">
+        <label for="cadPass">Senha (mín. 6 caracteres) *</label>
+        <input type="password" id="cadPass" required minlength="6" placeholder="Crie uma senha" />
+      </div>
+      <button type="submit" id="btnCadastrar" class="btn btn-success" style="width:100%;margin-top:6px;">Criar Conta e Acessar</button>
+    </form>
+
+    <div style="text-align:center;margin-top:16px;padding-top:12px;border-top:1px solid var(--border-light);">
+      <a href="index.html" style="font-size:12px;font-weight:700;color:var(--accent);text-decoration:none;">← Voltar ao Sistema Conferentes</a>
+    </div>
+  </div>
+</div>
+
+<div id="portalView" class="hidden">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="imb-badge" id="badgeArmazemTop">🏭 ARMAZÉM</div>
+      <div class="topbar-titles">
+        <h1>Portal do Armazém — Envio de Pesagens</h1>
+        <p>Leitura 100% local • Fila única em tempo real para Conferentes</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div id="wrapAdminSwitch" class="hidden" style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:11px;color:#94a3b8;font-weight:700;">Testar como:</span>
+        <select id="adminArmazemSelect" style="width:auto;padding:5px 8px;font-size:12px;font-weight:700;" onchange="trocarArmazemAdmin(this.value)">
+          <option value="TERFER">TERFER</option>
+          <option value="SANRY">SANRY</option>
+          <option value="A11">A11</option>
+        </select>
+      </div>
+      <a href="index.html" id="btnVoltarConfTop" class="btn-sair hidden" style="text-decoration:none;">← Conferentes</a>
+      <div class="user-info">
+        <span class="u-email" id="portalUserEmail">—</span>
+        <span class="u-role" id="portalUserRole">OPERADOR</span>
+      </div>
+      <button class="btn-sair" onclick="fazerLogout()">Sair</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <span class="card-title">📸 Leitura Local de Ticket (Print ou Foto)</span>
+          <div class="subtitle">Cole um print (<strong>Ctrl+V</strong>) ou selecione uma imagem. O navegador lê os dados localmente e envia apenas o texto (&lt; 1 KB).</div>
+        </div>
+        <span class="badge badge-teal">OCR Local Pronto</span>
+      </div>
+
+      <div class="ocr-grid">
+        <div>
+          <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+            <div class="dropzone-icon">📋</div>
+            <div class="dropzone-title">Clique para escolher imagem ou pressione Ctrl+V</div>
+            <div class="dropzone-sub">Suporta prints de tela e fotos dos tickets TERFER, SANRY e A11</div>
+            <input type="file" id="fileInput" accept="image/*" class="hidden" onchange="processarArquivoImagem(this.files[0])" />
+            <img id="previewImg" class="preview-img hidden" alt="Prévia local do ticket" />
+          </div>
+
+          <div id="ocrProgressBox" class="hidden">
+            <div class="ocr-progress-wrap"><div class="ocr-progress-bar" id="ocrProgressBar"></div></div>
+            <div class="ocr-status-txt" id="ocrStatusTxt">Lendo imagem localmente...</div>
+          </div>
+
+          <details style="margin-top:10px;font-size:11px;color:var(--text-muted);">
+            <summary style="cursor:pointer;font-weight:700;">Ver texto bruto lido pelo OCR (diagnóstico)</summary>
+            <pre id="ocrRawText" style="margin-top:6px;padding:8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;white-space:pre-wrap;max-height:140px;overflow:auto;font-size:11px;">(aguardando leitura)</pre>
+          </details>
+        </div>
+
+        <form id="formTicketExterno">
+          <div class="form-group">
+            <label for="selOperacaoAtiva">Navio / Operação (com terno no Terminal) *</label>
+            <select id="selOperacaoAtiva" required>
+              <option value="">Carregando operações...</option>
+            </select>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="tkNumero">Nº Ticket / Movimento *</label>
+              <input type="text" id="tkNumero" required placeholder="Ex: 393028 ou 158522" />
+            </div>
+            <div class="form-group">
+              <label for="tkPlaca">Placa *</label>
+              <input type="text" id="tkPlaca" required placeholder="Ex: LXG1159" style="text-transform:uppercase;" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="tkEntrada">Data/Hora Entrada</label>
+              <input type="text" id="tkEntrada" placeholder="dd/mm/yyyy HH:mm" />
+            </div>
+            <div class="form-group">
+              <label for="tkSaida">Data/Hora Saída *</label>
+              <input type="text" id="tkSaida" required placeholder="dd/mm/yyyy HH:mm" />
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="tkPesoEntrada">Peso Entrada / Bruto (kg)</label>
+              <input type="number" step="1" id="tkPesoEntrada" placeholder="Ex: 14460" oninput="recalcularLiquido()" />
+            </div>
+            <div class="form-group">
+              <label for="tkPesoSaida">Peso Saída / Tara (kg)</label>
+              <input type="number" step="1" id="tkPesoSaida" placeholder="Ex: 38590" oninput="recalcularLiquido()" />
+            </div>
+            <div class="form-group">
+              <label for="tkPesoLiquido">Peso Líquido (kg) *</label>
+              <input type="number" step="1" id="tkPesoLiquido" required placeholder="Ex: 24130" style="font-weight:800;color:#0369a1;" />
+            </div>
+          </div>
+
+          <div class="flex-between" style="margin-top:8px;">
+            <button type="button" class="btn btn-outline" onclick="limparFormularioTicket()">Limpar</button>
+            <button type="submit" id="btnEnviarTicket" class="btn btn-success" style="min-width:210px;">
+              📤 Enviar Ticket para Conferentes
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">📋 Últimos Tickets Enviados (<span id="lblArmazemLista">—</span>)</span>
+        <span class="subtitle" id="lblQtdEnviados">0 ticket(s)</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Navio</th>
+              <th>Status</th>
+              <th>Ticket</th>
+              <th>Placa</th>
+              <th>Entrada</th>
+              <th>Saída</th>
+              <th class="num">Peso Ent. (kg)</th>
+              <th class="num">Peso Saída (kg)</th>
+              <th class="num">Líquido (kg)</th>
+              <th>Ação</th>
+            </tr>
+          </thead>
+          <tbody id="tbodyEnviados">
+            <tr><td colspan="10" style="text-align:center;color:#64748b;padding:18px;">Nenhum ticket enviado ainda.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAbjQJIAqjUiAM4FF-YzEsck7ipnqIIOTA",
+  authDomain: "carga-geral.firebaseapp.com",
+  projectId: "carga-geral",
+  storageBucket: "carga-geral.firebasestorage.app",
+  messagingSenderId: "180855983806",
+  appId: "1:180855983806:web:bfed77a490450603ea98ef",
+  measurementId: "G-S3QHD1J28N"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+const ADMIN_EMAILS = ['cristiano14053@gmail.com'];
+const COL = {
+  OPERACOES: 'conf_operacoes',
+  PERIODOS: 'conf_periodos',
+  PESAGENS: 'conf_pesagens',
+  PARALISACOES: 'conf_paralisacoes',
+  CADASTROS: 'conf_cadastros',
+  ACESSOS: 'conf_acessos',
+  TICKETS_EXTERNOS: 'conf_tickets_externos',
+  USUARIOS_ARMAZEM: 'conf_usuarios_armazem'
+};
+
+let currentUser = null;
+let perfilArmazem = null;
+let armazemAtivo = 'TERFER';
+let stateOperacoesAtivas = [];
+let stateOperacoesFiltradas = [];
+let statePeriodos = [];
+let unsubOps = null;
+let unsubPeriodos = null;
+let unsubEnviados = null;
+let tesseractWorker = null;
+
+function isAdminUser(user) {
+  const em = (user && user.email ? user.email : '').toLowerCase().trim();
+  return ADMIN_EMAILS.includes(em);
+}
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function toast(msg, type = 'info') {
+  const box = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+function fmtKg(n) { return Math.round(Number(n) || 0).toLocaleString('pt-BR'); }
+
+function trocarModoAuth(modo) {
+  const isLogin = modo === 'login';
+  document.getElementById('formLogin').classList.toggle('hidden', !isLogin);
+  document.getElementById('formCadastro').classList.toggle('hidden', isLogin);
+  document.getElementById('tabLoginBtn').classList.toggle('active', isLogin);
+  document.getElementById('tabCadBtn').classList.toggle('active', !isLogin);
+  document.getElementById('authError').classList.add('hidden');
+}
+
+function toggleOutroArmazem() {
+  const isOutro = document.getElementById('cadArmazemSel').value === 'OUTRO';
+  document.getElementById('wrapOutroArmazem').classList.toggle('hidden', !isOutro);
+  document.getElementById('cadArmazemOutro').required = isOutro;
+}
+
+auth.onAuthStateChanged(async (user) => {
+  currentUser = user;
+  if (!user) {
+    if (unsubOps) { unsubOps(); unsubOps = null; }
+    if (unsubPeriodos) { unsubPeriodos(); unsubPeriodos = null; }
+    if (unsubEnviados) { unsubEnviados(); unsubEnviados = null; }
+    document.getElementById('portalView').classList.add('hidden');
+    document.getElementById('authView').classList.remove('hidden');
+    return;
+  }
+
+  const admin = isAdminUser(user);
+  try {
+    const docSnap = await db.collection(COL.USUARIOS_ARMAZEM).doc(user.uid).get();
+    if (docSnap.exists) {
+      perfilArmazem = docSnap.data();
+      armazemAtivo = (perfilArmazem.armazem || 'TERFER').toUpperCase();
+    } else if (admin) {
+      perfilArmazem = { nome: 'Administrador', armazem: 'TERFER', email: user.email, is_admin: true };
+      armazemAtivo = 'TERFER';
+    } else {
+      perfilArmazem = { nome: user.email, armazem: 'TERFER', email: user.email };
+      armazemAtivo = 'TERFER';
+    }
+
+    document.getElementById('authView').classList.add('hidden');
+    document.getElementById('portalView').classList.remove('hidden');
+    document.getElementById('portalUserEmail').textContent = user.email;
+    document.getElementById('portalUserRole').textContent = admin ? 'ADMINISTRADOR (TESTE)' : (perfilArmazem.nome || 'OPERADOR');
+    document.getElementById('wrapAdminSwitch').classList.toggle('hidden', !admin);
+    document.getElementById('btnVoltarConfTop').classList.toggle('hidden', !admin);
+    if (admin) document.getElementById('adminArmazemSelect').value = armazemAtivo;
+
+    atualizarUIarmazem();
+    iniciarListenersPortal();
+  } catch (err) {
+    toast('Erro ao carregar perfil: ' + err.message, 'error');
+  }
+});
+
+function atualizarUIarmazem() {
+  document.getElementById('badgeArmazemTop').textContent = `🏭 ${armazemAtivo}`;
+  document.getElementById('lblArmazemLista').textContent = armazemAtivo;
+}
+
+function trocarArmazemAdmin(novo) {
+  armazemAtivo = novo;
+  atualizarUIarmazem();
+  renderSelectOperacoes();
+  escutarTicketsEnviados();
+  toast(`Modo teste alterado para ${armazemAtivo}`, 'info');
+}
+
+document.getElementById('formLogin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById('authError');
+  const btn = document.getElementById('btnLogin');
+  errBox.classList.add('hidden');
+  btn.disabled = true;
+  btn.textContent = 'Entrando...';
+  try {
+    await auth.signInWithEmailAndPassword(
+      document.getElementById('loginEmail').value.trim(),
+      document.getElementById('loginPass').value
+    );
+  } catch (err) {
+    errBox.textContent = 'E-mail ou senha inválidos (' + err.code + ').';
+    errBox.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Entrar no Portal';
+  }
+});
+
+document.getElementById('formCadastro').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errBox = document.getElementById('authError');
+  const btn = document.getElementById('btnCadastrar');
+  errBox.classList.add('hidden');
+
+  const selArm = document.getElementById('cadArmazemSel').value;
+  const armazem = (selArm === 'OUTRO' ? document.getElementById('cadArmazemOutro').value : selArm).trim().toUpperCase();
+  const nome = document.getElementById('cadNome').value.trim().toUpperCase();
+  const cpf = document.getElementById('cadCpf').value.trim();
+  const celular = document.getElementById('cadCelular').value.trim();
+  const email = document.getElementById('cadEmail').value.trim().toLowerCase();
+  const pass = document.getElementById('cadPass').value;
+
+  if (!armazem || !nome || !cpf || !celular) {
+    errBox.textContent = 'Preencha todos os campos obrigatórios.';
+    errBox.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Cadastrando...';
+  try {
+    const cred = await auth.createUserWithEmailAndPassword(email, pass);
+    await db.collection(COL.USUARIOS_ARMAZEM).doc(cred.user.uid).set({
+      uid: cred.user.uid, armazem, nome, cpf, celular, email, ativo: true,
+      criado_em: new Date().toISOString()
+    });
+    toast(`Conta criada e liberada para ${armazem}!`, 'success');
+  } catch (err) {
+    errBox.textContent = 'Não foi possível cadastrar: ' + err.message;
+    errBox.classList.remove('hidden');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Criar Conta e Acessar';
+  }
+});
+
+async function fazerLogout() { await auth.signOut(); }
+
+function ternoContemArmazem(t, alvo) {
+  const termo = String(alvo || '').trim().toUpperCase();
+  if (!termo || !t) return false;
+  if (typeof t === 'string') return t.toUpperCase().includes(termo);
+  if (Array.isArray(t)) return t.some(item => ternoContemArmazem(item, termo));
+  const campos = [
+    t.origem, t.destino, t.origem_destino, t.origemDestino,
+    t.armazem, t.local, t.recinto, t.terminal, t.descricao, t.nome
+  ];
+  return campos.some(v => String(v || '').toUpperCase().includes(termo));
+}
+
+function periodoTemTernoDoArmazem(p, alvo) {
+  if (!p) return false;
+  const listas = [p.ternos_config, p.ternos, p.lista_ternos, p.ternos_lancamento, p.equipe?.ternos];
+  return listas.some(lista => Array.isArray(lista) && lista.some(t => ternoContemArmazem(t, alvo)));
+}
+
+function renderSelectOperacoes() {
+  const sel = document.getElementById('selOperacaoAtiva');
+  const cur = sel.value;
+
+  const opsComTerno = new Set();
+  statePeriodos.forEach(p => {
+    if (periodoTemTernoDoArmazem(p, armazemAtivo) && p.operacao_id) {
+      opsComTerno.add(p.operacao_id);
+    }
+  });
+
+  stateOperacoesFiltradas = stateOperacoesAtivas.filter(op => {
+    if (opsComTerno.has(op.id)) return true;
+    if (Array.isArray(op.ternos_config) && op.ternos_config.some(t => ternoContemArmazem(t, armazemAtivo))) return true;
+    if (Array.isArray(op.ternos) && op.ternos.some(t => ternoContemArmazem(t, armazemAtivo))) return true;
+    return false;
+  });
+
+  if (stateOperacoesFiltradas.length === 0) {
+    sel.innerHTML = `<option value="">Nenhum navio com terno ${esc(armazemAtivo)} ativo</option>`;
+  } else {
+    sel.innerHTML = stateOperacoesFiltradas.map(op =>
+      `<option value="${op.id}">🚢 ${esc(op.navio)} — ${esc(op.produto)} (${esc(op.empresa)})</option>`
+    ).join('');
+    if (cur && stateOperacoesFiltradas.some(o => o.id === cur)) sel.value = cur;
+  }
+}
+
+function iniciarListenersPortal() {
+  if (unsubOps) unsubOps();
+  if (unsubPeriodos) unsubPeriodos();
+
+  unsubOps = db.collection(COL.OPERACOES).where('status', '==', 'ativa').onSnapshot(snap => {
+    stateOperacoesAtivas = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.criado_em || '').localeCompare(String(a.criado_em || '')));
+    renderSelectOperacoes();
+  });
+
+  unsubPeriodos = db.collection(COL.PERIODOS).onSnapshot(snap => {
+    statePeriodos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderSelectOperacoes();
+  });
+
+  escutarTicketsEnviados();
+}
+
+function renderListaEnviados(lista) {
+  document.getElementById('lblQtdEnviados').textContent = `${lista.length} ticket(s)`;
+  const tbody = document.getElementById('tbodyEnviados');
+  if (lista.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:#64748b;padding:18px;">Nenhum ticket enviado por ${esc(armazemAtivo)} ainda.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = lista.map(t => {
+    const conferido = String(t.status || 'pendente').toLowerCase() === 'conferido';
+    const statusHtml = conferido
+      ? `<span class="badge badge-green" title="${esc(t.conferido_periodo_label || '')}">Conferido</span>`
+      : `<span class="badge badge-amber">Pendente</span>`;
+    const acaoHtml = conferido
+      ? `<span style="font-size:11px;color:#64748b;">Lançado</span>`
+      : `<button type="button" class="btn btn-sm btn-soft-danger" onclick="excluirTicketExterno('${t.id}')">🗑️</button>`;
+    return `
+    <tr>
+      <td><strong>${esc(t.navio || '—')}</strong></td>
+      <td>${statusHtml}</td>
+      <td><strong>${esc(t.ticket_id)}</strong></td>
+      <td><strong>${esc(t.placa)}</strong></td>
+      <td>${esc(t.entrada || '—')}</td>
+      <td>${esc(t.saida || '—')}</td>
+      <td class="num">${t.peso_entrada ? fmtKg(t.peso_entrada) : '—'}</td>
+      <td class="num">${t.peso_saida ? fmtKg(t.peso_saida) : '—'}</td>
+      <td class="num"><strong>${fmtKg(t.peso_liquido)}</strong></td>
+      <td>${acaoHtml}</td>
+    </tr>`;
+  }).join('');
+}
+
+function escutarTicketsEnviados() {
+  if (unsubEnviados) unsubEnviados();
+  unsubEnviados = db.collection(COL.TICKETS_EXTERNOS)
+    .where('armazem', '==', armazemAtivo)
+    .onSnapshot(snap => {
+      const lista = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => String(b.criado_em || '').localeCompare(String(a.criado_em || '')))
+        .slice(0, 40);
+      renderListaEnviados(lista);
+    });
+}
+
+async function excluirTicketExterno(id) {
+  if (!confirm('Remover este ticket enviado?')) return;
+  await db.collection(COL.TICKETS_EXTERNOS).doc(id).delete();
+  toast('Ticket removido.', 'info');
+}
+
+window.addEventListener('paste', (e) => {
+  if (document.getElementById('portalView').classList.contains('hidden')) return;
+  const items = (e.clipboardData || window.clipboardData)?.items || [];
+  for (const item of items) {
+    if (item.type && item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) { e.preventDefault(); processarArquivoImagem(file); break; }
+    }
+  }
+});
+
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dz.classList.remove('dragover');
+  const f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) processarArquivoImagem(f);
+});
+
+async function preProcessarImagemCanvas(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const maxDim = 1800;
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const contrast = 1.35, intercept = 128 * (1 - contrast);
+      for (let i = 0; i < d.length; i += 4) {
+        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const v = Math.max(0, Math.min(255, gray * contrast + intercept));
+        d[i] = d[i + 1] = d[i + 2] = v;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+    img.src = url;
+  });
+}
+
+async function processarArquivoImagem(file) {
+  if (!file) return;
+  const preview = document.getElementById('previewImg');
+  preview.src = URL.createObjectURL(file);
+  preview.classList.remove('hidden');
+
+  const progBox = document.getElementById('ocrProgressBox');
+  const progBar = document.getElementById('ocrProgressBar');
+  const statusTxt = document.getElementById('ocrStatusTxt');
+  progBox.classList.remove('hidden');
+  progBar.style.width = '10%';
+  statusTxt.textContent = 'Preparando imagem localmente...';
+
+  try {
+    const processedDataUrl = await preProcessarImagemCanvas(file);
+    if (!tesseractWorker) {
+      statusTxt.textContent = 'Carregando motor OCR local (apenas 1ª vez)...';
+      tesseractWorker = await Tesseract.createWorker('por', 1, {
+        logger: m => {
+          if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+            progBar.style.width = `${Math.round(20 + m.progress * 80)}%`;
+            statusTxt.textContent = `Lendo ticket localmente: ${Math.round(m.progress * 100)}%`;
+          }
+        }
+      });
+    }
+
+    const { data: { text } } = await tesseractWorker.recognize(processedDataUrl);
+    document.getElementById('ocrRawText').textContent = text || '(vazio)';
+
+    const parsed = extrairDadosTicketTexto(text || '');
+    if (parsed.ticket_id) document.getElementById('tkNumero').value = parsed.ticket_id;
+    if (parsed.placa) document.getElementById('tkPlaca').value = parsed.placa;
+    if (parsed.entrada) document.getElementById('tkEntrada').value = parsed.entrada;
+    if (parsed.saida) document.getElementById('tkSaida').value = parsed.saida;
+    if (parsed.peso_entrada) document.getElementById('tkPesoEntrada').value = parsed.peso_entrada;
+    if (parsed.peso_saida) document.getElementById('tkPesoSaida').value = parsed.peso_saida;
+    if (parsed.peso_liquido) document.getElementById('tkPesoLiquido').value = parsed.peso_liquido;
+    recalcularLiquido();
+
+    progBar.style.width = '100%';
+    statusTxt.textContent = '✅ Leitura local concluída! Confira os campos ao lado e clique em Enviar.';
+    toast('Dados extraídos localmente! Confira antes de enviar.', 'success');
+  } catch (err) {
+    statusTxt.textContent = '❌ Erro na leitura local: ' + err.message;
+    toast('Erro ao ler imagem: ' + err.message, 'error');
+  }
+}
+
+function normalizarPesoParaKg(numStr, unidade = '') {
+  if (!numStr) return 0;
+  let s = String(numStr).trim().replace(/\s+/g, '');
+  const u = String(unidade || '').toLowerCase();
+  if (/^\d{1,3}[.,]\d{3}$/.test(s)) return parseInt(s.replace(/[.,]/g, ''), 10) || 0;
+  s = s.replace(/\./g, '').replace(',', '.');
+  const val = parseFloat(s);
+  if (isNaN(val)) return 0;
+  if (u.includes('ton') || (val > 0 && val < 200)) return Math.round(val * 1000);
+  return Math.round(val);
+}
+
+function extrairDadosTicketTexto(raw) {
+  const txt = String(raw || '').replace(/\r/g, '');
+  const res = { ticket_id: '', placa: '', entrada: '', saida: '', peso_entrada: 0, peso_saida: 0, peso_liquido: 0 };
+
+  // Ticket ou Movimento (A11 - MGRANEIS usa "Movimento:")
+  const mTk = txt.match(/(?:T[IÍ]QUETE|TICKET|IQUETE|MOVIMENTO)\s*[:;.]?\s*(\d{4,9})/i);
+  if (mTk) res.ticket_id = mTk[1];
+
+  // Placa (aceita também "I" lido pelo OCR no lugar de "1")
+  const mPlacaRot = txt.match(/(?:PLACA(?:\s*VE[IÍ]CULO)?|CA)\s*[:;.]?\s*([A-Z]{3}[-\s]?[0-9I][A-Z0-9][0-9I]{2})/i);
+  if (mPlacaRot) {
+    res.placa = mPlacaRot[1].replace(/[-\s]/g, '').toUpperCase();
+  } else {
+    const mPlacaAny = txt.match(/\b([A-Z]{3}[0-9][A-Z0-9][0-9]{2})\b/);
+    if (mPlacaAny) res.placa = mPlacaAny[1].toUpperCase();
+  }
+
+  // Pesos: Entrada / Saída ou Bruto / Tara (com data/hora opcional na mesma linha)
+  const mEnt = txt.match(/(?:P\.?\s*ENTRADA|PESO\s*(?:DE\s*)?ENTRADA|NTRADA)\s*(?:\(KG\))?\s*[:;.]?\s*([\d.,]+)\s*(ton|kg)?(?:\s*[-–—]?\s*(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?))?/i);
+  const mSai = txt.match(/(?:P\.?\s*SA[IÍ]DA|PESO\s*(?:DE\s*)?SA[IÍ]DA|AIDA)\s*(?:\(KG\))?\s*[:;.]?\s*([\d.,]+)\s*(ton|kg)?(?:\s*[-–—]?\s*(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?))?/i);
+  const mBru = txt.match(/(?:PESO\s*BRUTO|BRUTO)\s*(?:\(KG\))?\s*[:;.]?\s*([\d.,]+)\s*(ton|kg)?(?:\s*[-–—]?\s*(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?))?/i);
+  const mTar = txt.match(/(?:PESO\s*TARA|TARA)\s*(?:\(KG\))?\s*[:;.]?\s*([\d.,]+)\s*(ton|kg)?(?:\s*[-–—]?\s*(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?))?/i);
+  const mLiq = txt.match(/(?:PESO\s*L[IÍ]QUIDO|L[IÍ]QUIDO|UIDO)\s*(?:\(KG\))?\s*[:;.]?\s*([\d.,]+)\s*(ton|kg)?/i);
+
+  if (mLiq) res.peso_liquido = normalizarPesoParaKg(mLiq[1], mLiq[2]);
+
+  if (mEnt || mSai) {
+    if (mEnt) {
+      res.peso_entrada = normalizarPesoParaKg(mEnt[1], mEnt[2]);
+      if (mEnt[3]) res.entrada = mEnt[3].slice(0, 16);
+    }
+    if (mSai) {
+      res.peso_saida = normalizarPesoParaKg(mSai[1], mSai[2]);
+      if (mSai[3]) res.saida = mSai[3].slice(0, 16);
+    }
+  } else if (mBru || mTar) {
+    const brutoKg = mBru ? normalizarPesoParaKg(mBru[1], mBru[2]) : 0;
+    const taraKg = mTar ? normalizarPesoParaKg(mTar[1], mTar[2]) : 0;
+    const dtBru = mBru && mBru[3] ? mBru[3].slice(0, 16) : '';
+    const dtTar = mTar && mTar[3] ? mTar[3].slice(0, 16) : '';
+
+    const toTs = (dt) => {
+      const m = dt && dt.match(/(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})/);
+      return m ? new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime() : 0;
+    };
+
+    // Ordena Entrada e Saída pelo horário (no carregamento Bruto vem antes da Tara)
+    if (dtBru && dtTar && toTs(dtTar) < toTs(dtBru)) {
+      res.peso_entrada = taraKg;  res.entrada = dtTar;
+      res.peso_saida = brutoKg;   res.saida = dtBru;
+    } else {
+      res.peso_entrada = brutoKg; res.entrada = dtBru;
+      res.peso_saida = taraKg;    res.saida = dtTar;
+    }
+  }
+
+  if (!res.entrada) {
+    const mDE = txt.match(/DATA\s*ENTRADA\s*[:;.]?\s*(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?)/i);
+    if (mDE) res.entrada = mDE[1].slice(0, 16);
+  }
+  if (!res.saida) {
+    const mDS = txt.match(/DATA\s*SA[IÍ]DA\s*[:;.]?\s*(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}(?::\d{2})?)/i);
+    if (mDS) res.saida = mDS[1].slice(0, 16);
+  }
+
+  if (!res.entrada || !res.saida) {
+    const todasDatas = [...txt.matchAll(/(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2})/g)].map(m => m[1]);
+    if (!res.entrada && todasDatas[0]) res.entrada = todasDatas[0];
+    if (!res.saida && todasDatas[1]) res.saida = todasDatas[1];
+    else if (!res.saida && todasDatas[0]) res.saida = todasDatas[0];
+  }
+
+  if (!res.peso_liquido && res.peso_entrada > 0 && res.peso_saida > 0) {
+    res.peso_liquido = Math.abs(res.peso_entrada - res.peso_saida);
+  }
+  return res;
+}
+function recalcularLiquido() {
+  const ent = Number(document.getElementById('tkPesoEntrada').value) || 0;
+  const sai = Number(document.getElementById('tkPesoSaida').value) || 0;
+  const liqEl = document.getElementById('tkPesoLiquido');
+  if (ent > 0 && sai > 0 && (!liqEl.value || Number(liqEl.value) === 0)) {
+    liqEl.value = Math.abs(Math.round(ent - sai));
+  }
+}
+
+function limparFormularioTicket() {
+  ['tkNumero', 'tkPlaca', 'tkEntrada', 'tkSaida', 'tkPesoEntrada', 'tkPesoSaida', 'tkPesoLiquido'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('fileInput').value = '';
+  document.getElementById('previewImg').classList.add('hidden');
+  document.getElementById('ocrProgressBox').classList.add('hidden');
+  document.getElementById('ocrRawText').textContent = '(aguardando leitura)';
+}
+
+document.getElementById('formTicketExterno').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const opId = document.getElementById('selOperacaoAtiva').value;
+  const op = stateOperacoesFiltradas.find(o => o.id === opId);
+  if (!op) { toast('Selecione uma operação ativa.', 'error'); return; }
+
+  const btn = document.getElementById('btnEnviarTicket');
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+
+  try {
+    const payload = {
+      operacao_id: op.id,
+      navio: op.navio || '',
+      armazem: armazemAtivo,
+      status: 'pendente',
+      conferido_periodo_id: '',
+      conferido_periodo_label: '',
+      ticket_id: document.getElementById('tkNumero').value.trim(),
+      placa: document.getElementById('tkPlaca').value.trim().toUpperCase(),
+      entrada: document.getElementById('tkEntrada').value.trim(),
+      saida: document.getElementById('tkSaida').value.trim(),
+      peso_entrada: Math.round(Number(document.getElementById('tkPesoEntrada').value) || 0),
+      peso_saida: Math.round(Number(document.getElementById('tkPesoSaida').value) || 0),
+      peso_liquido: Math.round(Number(document.getElementById('tkPesoLiquido').value) || 0),
+      enviado_por: currentUser ? currentUser.email : '',
+      enviado_por_nome: perfilArmazem ? (perfilArmazem.nome || '') : '',
+      criado_em: new Date().toISOString()
+    };
+
+    await db.collection(COL.TICKETS_EXTERNOS).add(payload);
+    toast(`Ticket #${payload.ticket_id} (${payload.placa}) enviado para a fila do navio!`, 'success');
+    limparFormularioTicket();
+  } catch (err) {
+    toast('Erro ao enviar ticket: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📤 Enviar Ticket para Conferentes';
+  }
+});
+</script>
+</body>
+</html>
