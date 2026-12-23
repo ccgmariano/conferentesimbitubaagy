@@ -477,7 +477,15 @@
 <div id="toastContainer"></div>
 
 <script>
-const firebaseConfig = {
+const IS_AMBIENTE_TESTES = (
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1' ||
+  window.location.protocol === 'file:' ||
+  window.location.pathname.toLowerCase().includes('/conferentesimbituba-close') ||
+  new URLSearchParams(window.location.search).get('env') === 'dev'
+);
+
+const firebaseConfigProd = {
   apiKey: "AIzaSyAbjQJIAqjUiAM4FF-YzEsck7ipnqIIOTA",
   authDomain: "carga-geral.firebaseapp.com",
   projectId: "carga-geral",
@@ -486,6 +494,26 @@ const firebaseConfig = {
   appId: "1:180855983806:web:bfed77a490450603ea98ef",
   measurementId: "G-S3QHD1J28N"
 };
+
+const firebaseConfigDev = {
+  apiKey: "AIzaSyBlpIObKs8TZSIwWIJnzuCKwbzTngUTPzs",
+  authDomain: "conferentesimbituba-close.firebaseapp.com",
+  projectId: "conferentesimbituba-close",
+  storageBucket: "conferentesimbituba-close.firebasestorage.app",
+  messagingSenderId: "1062335400585",
+  appId: "1:1062335400585:web:3603c8fb82a7d901591458"
+};
+
+const firebaseConfig = IS_AMBIENTE_TESTES ? firebaseConfigDev : firebaseConfigProd;
+
+if (IS_AMBIENTE_TESTES) {
+  document.title = '[TESTES] ' + document.title;
+  const badgeHtml = ' <span style="display:inline-block;background:#f59e0b;color:#1e293b;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:middle;letter-spacing:0.3px;">🧪 TESTES</span>';
+  const h1Top = document.querySelector('.topbar-titles h1');
+  if (h1Top) h1Top.insertAdjacentHTML('beforeend', badgeHtml);
+  const pill = document.querySelector('.brand-pill');
+  if (pill) pill.insertAdjacentHTML('beforeend', badgeHtml);
+}
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
