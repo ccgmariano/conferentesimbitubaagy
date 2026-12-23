@@ -6317,7 +6317,7 @@ function calcularResumoPeriodo(pesagens) {
     por_hora[hInfo.sortKey].viagens += 1;
 
     if (p.terno) ternosSet.add(normalizarChave(p.terno));
-    const pl = normalizarChave(p.placa);
+    const pl = normalizarPlaca(p.placa);
     if (pl) placasSet.add(pl);
 
     const sortK = String(p.criado_em || p.data_hora || '');
@@ -8963,7 +8963,7 @@ function renderRelDiario(box, op, periodoSel) {
   const totAntKg = resumoAnterior.total_kg;
   const totAcuKg = totPerKg + totAntKg;
 
-  const placasUnicas = new Set(pesPeriodo.map(p => normalizarChave(p.placa)).filter(Boolean)).size;
+  const placasUnicas = new Set(pesPeriodo.map(p => normalizarPlaca(p.placa)).filter(Boolean)).size;
   const mediaTonVeic = pesPeriodo.length > 0 ? (totPerKg / 1000) / pesPeriodo.length : 0;
 
   let horasTurno = 6;
@@ -10949,7 +10949,10 @@ async function renderConsolidadoEmpresa() {
       pesPorPer[p.id] = { kg: kgPer, qtdTernos: ternosLista.length };
 
       if (Array.isArray(r.placas_unicas)) {
-        r.placas_unicas.forEach(pl => { if (pl) placasUnicasSet.add(pl); });
+        r.placas_unicas.forEach(pl => {
+          const plNorm = normalizarPlaca(pl);
+          if (plNorm) placasUnicasSet.add(plNorm);
+        });
       }
 
       if (r.primeira_pesagem_key && (!primeiraKey || r.primeira_pesagem_key < primeiraKey)) {
