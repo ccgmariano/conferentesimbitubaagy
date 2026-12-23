@@ -481,7 +481,7 @@ const IS_AMBIENTE_TESTES = (
   window.location.hostname === 'localhost' ||
   window.location.hostname === '127.0.0.1' ||
   window.location.protocol === 'file:' ||
-  window.location.pathname.toLowerCase().includes('/conferentesimbituba-close') ||
+  window.location.pathname.toLowerCase().includes('/conferentesimbitubaagy') ||
   new URLSearchParams(window.location.search).get('env') === 'dev'
 );
 
@@ -496,12 +496,12 @@ const firebaseConfigProd = {
 };
 
 const firebaseConfigDev = {
-  apiKey: "AIzaSyBlpIObKs8TZSIwWIJnzuCKwbzTngUTPzs",
-  authDomain: "conferentesimbituba-close.firebaseapp.com",
-  projectId: "conferentesimbituba-close",
-  storageBucket: "conferentesimbituba-close.firebasestorage.app",
-  messagingSenderId: "1062335400585",
-  appId: "1:1062335400585:web:3603c8fb82a7d901591458"
+  apiKey: "AIzaSyCP_fTqtxy7nwoVO3dbuoPFfnpBAy5ByfI",
+  authDomain: "conferentesimbitubaagy.firebaseapp.com",
+  projectId: "conferentesimbitubaagy",
+  storageBucket: "conferentesimbitubaagy.firebasestorage.app",
+  messagingSenderId: "11804236087",
+  appId: "1:11804236087:web:33705b5e095f1926f5a2b2"
 };
 
 const firebaseConfig = IS_AMBIENTE_TESTES ? firebaseConfigDev : firebaseConfigProd;
