@@ -12120,40 +12120,40 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
     }
   }
 
-  // Fundo translúcido de duas cores: Barras de Produção (azul) e Nº de Viagens (roxo) por bloco de 5 min
+  // Primeiro plano: Barra de Produção (azul, externa) com Barra de Viagens (roxa, interna centralizada) por bloco de 5 min
   let prodBarsSvgHtml = '';
   if (s.producao || s.viagens) {
     const stepX = n > 1 ? (chartW / (n - 1)) : Math.min(48, chartW / 3);
-    const barW = Math.max(2.4, Math.min(24, stepX * 0.76));
+    const barW = Math.max(4, Math.min(26, stepX * 0.72));
+    const innerW = Math.max(2, barW * 0.48);
     const baseY = padT + chartH;
     const maxViagBlocoScale = Math.max(1, meta.maxViagBloco || 1);
-    const dualBars = s.producao;
-    const subW = dualBars ? Math.max(1.2, barW / 2) : barW;
 
     for (let i = 0; i < n; i++) {
       const tonB = pontos[i].tonBloco;
       const viagB = pontos[i].viagensBloco;
       if (tonB <= 0 && viagB <= 0) continue;
       const cx = getX(i);
-      const bxBase = Math.max(padL, Math.min(W - padR - barW, cx - barW / 2));
+      const bxOuter = Math.max(padL, Math.min(W - padR - barW, cx - barW / 2));
 
       if (s.producao && tonB > 0) {
         const yTop = getYProd(tonB);
-        const hBar = Math.max(1.5, baseY - yTop);
-        prodBarsSvgHtml += `<rect x="${bxBase.toFixed(1)}" y="${yTop.toFixed(1)}" width="${subW.toFixed(1)}" height="${hBar.toFixed(1)}" rx="1" fill="rgba(2, 132, 199, 0.20)" stroke="rgba(2, 132, 199, 0.34)" stroke-width="0.5" />`;
+        const hBar = Math.max(2, baseY - yTop);
+        prodBarsSvgHtml += `<rect x="${bxOuter.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${hBar.toFixed(1)}" rx="1.5" fill="rgba(2, 132, 199, 0.26)" stroke="rgba(2, 132, 199, 0.48)" stroke-width="0.7" />`;
       }
       if (viagB > 0) {
-        const yTopV = s.viagens
-          ? getYSec(viagB * 12)
-          : (baseY - (viagB / maxViagBlocoScale) * (chartH * 0.78));
-        const hBarV = Math.max(1.5, baseY - yTopV);
-        const bxV = dualBars ? (bxBase + subW) : bxBase;
-        prodBarsSvgHtml += `<rect x="${bxV.toFixed(1)}" y="${yTopV.toFixed(1)}" width="${subW.toFixed(1)}" height="${hBarV.toFixed(1)}" rx="1" fill="rgba(124, 58, 237, 0.20)" stroke="rgba(124, 58, 237, 0.36)" stroke-width="0.5" />`;
+        const yTopV = s.producao
+          ? (baseY - (viagB / maxViagBlocoScale) * (chartH * 0.52))
+          : getYSec(viagB * 12);
+        const hBarV = Math.max(2, baseY - yTopV);
+        const wV = s.producao ? innerW : barW;
+        const bxV = s.producao ? (bxOuter + (barW - innerW) / 2) : bxOuter;
+        prodBarsSvgHtml += `<rect x="${bxV.toFixed(1)}" y="${yTopV.toFixed(1)}" width="${wV.toFixed(1)}" height="${hBarV.toFixed(1)}" rx="1" fill="rgba(124, 58, 237, 0.48)" stroke="rgba(124, 58, 237, 0.72)" stroke-width="0.6" />`;
       }
     }
   }
 
-  // Série 1: Produção (Média Móvel 12x5m) + Área + Linha tracejada de média geral (somente linha, sem pontos)
+  // Série 1: Produção (Média Móvel 12x5m) + Área + Linha tracejada de média geral (segundo plano, sem pontos)
   let prodSvgHtml = '';
   if (s.producao) {
     const coordsProd = pontos.map((p, i) => `${getX(i).toFixed(1)},${getYProd(p.mediaTon4x15).toFixed(1)}`);
@@ -12170,13 +12170,13 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
 
     prodSvgHtml = `
       ${areaProd ? `<polygon points="${areaProd}" fill="url(#${ids.grad})" />` : ''}
-      ${n > 1 ? `<polyline points="${polyProd}" fill="none" stroke="#0284c7" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" />` : ''}
-      <line x1="${padL}" y1="${yMedia.toFixed(1)}" x2="${W - padR}" y2="${yMedia.toFixed(1)}" stroke="#f59e0b" stroke-width="1.7" stroke-dasharray="5,4" />
+      ${n > 1 ? `<polyline points="${polyProd}" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-opacity="0.72" stroke-linejoin="round" stroke-linecap="round" />` : ''}
+      <line x1="${padL}" y1="${yMedia.toFixed(1)}" x2="${W - padR}" y2="${yMedia.toFixed(1)}" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="5,4" opacity="0.85" />
       <text x="${(W - padR - 4).toFixed(1)}" y="${lblMediaY.toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="#b45309">Média: ${fmt1(meta.mediaGeralProd)} t/5m</text>
       ${singleProdDot}`;
   }
 
-  // Série 3: Nº de Viagens (12x5m = 1h) — Eixo Y secundário (somente linha, sem pontos)
+  // Série 3: Nº de Viagens (12x5m = 1h) — Eixo Y secundário (segundo plano, sem pontos)
   let viagSvgHtml = '';
   if (s.viagens) {
     const coordsViag = pontos.map((p, i) => `${getX(i).toFixed(1)},${getYSec(p.viagens4x15).toFixed(1)}`);
@@ -12184,11 +12184,11 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
       ? `<circle cx="${getX(0).toFixed(1)}" cy="${getYSec(pontos[0].viagens4x15).toFixed(1)}" r="3.8" fill="#7c3aed" stroke="#ffffff" stroke-width="1.2" />`
       : '';
     viagSvgHtml = `
-      ${n > 1 ? `<polyline points="${coordsViag.join(' ')}" fill="none" stroke="#7c3aed" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" />` : ''}
+      ${n > 1 ? `<polyline points="${coordsViag.join(' ')}" fill="none" stroke="#7c3aed" stroke-width="2" stroke-opacity="0.72" stroke-linejoin="round" stroke-linecap="round" />` : ''}
       ${singleViagDot}`;
   }
 
-  // Série 2: Veículos no Giro (3h / 36x5m) — Eixo Y secundário (somente linha, sem pontos)
+  // Série 2: Veículos no Giro (3h / 36x5m) — Eixo Y secundário (segundo plano, sem pontos)
   let camSvgHtml = '';
   if (s.caminhoes) {
     const coordsCam = pontos.map((p, i) => `${getX(i).toFixed(1)},${getYSec(p.caminhoes12x15).toFixed(1)}`);
@@ -12196,7 +12196,7 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
       ? `<circle cx="${getX(0).toFixed(1)}" cy="${getYSec(pontos[0].caminhoes12x15).toFixed(1)}" r="3.8" fill="#16a34a" stroke="#ffffff" stroke-width="1.2" />`
       : '';
     camSvgHtml = `
-      ${n > 1 ? `<polyline points="${coordsCam.join(' ')}" fill="none" stroke="#16a34a" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" />` : ''}
+      ${n > 1 ? `<polyline points="${coordsCam.join(' ')}" fill="none" stroke="#16a34a" stroke-width="2" stroke-opacity="0.72" stroke-linejoin="round" stroke-linecap="round" />` : ''}
       ${singleCamDot}`;
   }
 
@@ -12221,8 +12221,9 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
 
   const legendItems = [];
   if (s.producao) {
-    legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot" style="--mm-color:#0284c7;"></span>Produção Média 12×5m (eixo esq.)</span>`);
-    legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot bar"></span><span class="cons-mm-dot bar-viag"></span>Barras 5m: Produção / Viagens</span>`);
+    legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot bar"></span>Produção 5m (barra externa)</span>`);
+    legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot bar-viag"></span>Viagens 5m (barra interna)</span>`);
+    legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot" style="--mm-color:#0284c7;"></span>Média Móvel 12×5m</span>`);
     legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-leg-dash"></span>Média Geral (${fmt1(meta.mediaGeralProd)} t/5m)</span>`);
   } else if (s.viagens) {
     legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot bar-viag"></span>Barras 5m: Viagens</span>`);
@@ -12243,17 +12244,17 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
       <svg id="${ids.svg}" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:310px;display:block;">
         <defs>
           <linearGradient id="${ids.grad}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#0284c7" stop-opacity="0.25" />
+            <stop offset="0%" stop-color="#0284c7" stop-opacity="0.18" />
             <stop offset="100%" stop-color="#0284c7" stop-opacity="0.02" />
           </linearGradient>
         </defs>
         ${gridHtml}
         ${dayDividersHtml}
         ${parBandsHtml}
-        ${prodBarsSvgHtml}
         ${prodSvgHtml}
         ${viagSvgHtml}
         ${camSvgHtml}
+        ${prodBarsSvgHtml}
         ${xLabelsHtml}
         <line id="${ids.crosshair}" x1="0" y1="${padT}" x2="0" y2="${padT + chartH}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,3" style="display:none;pointer-events:none;" />
         <circle id="${ids.hlProd}" cx="0" cy="0" r="5.2" fill="#0284c7" stroke="#ffffff" stroke-width="2" style="display:none;pointer-events:none;" />
@@ -12292,36 +12293,20 @@ function onConsMediaMovelPointer(evt, scope = 'cons') {
   if (!p) return;
 
   const x = geom.n === 1 ? geom.padL + geom.chartW / 2 : geom.padL + (geom.chartW * idx) / (geom.n - 1);
-  const yProd = geom.padT + geom.chartH - (p.mediaTon4x15 / geom.maxTon) * geom.chartH;
-  const yCam = geom.padT + geom.chartH - (p.caminhoes12x15 / geom.maxSec) * geom.chartH;
-  const yViag = geom.padT + geom.chartH - (p.viagens4x15 / geom.maxSec) * geom.chartH;
 
   const cross = document.getElementById(ids.crosshair);
   const hlProd = document.getElementById(ids.hlProd);
   const hlCam = document.getElementById(ids.hlCam);
   const hlViag = document.getElementById(ids.hlViag);
-  const s = consMediaMovelState.series;
 
   if (cross) {
     cross.setAttribute('x1', x.toFixed(1));
     cross.setAttribute('x2', x.toFixed(1));
     cross.style.display = 'block';
   }
-  if (hlProd) {
-    hlProd.setAttribute('cx', x.toFixed(1));
-    hlProd.setAttribute('cy', yProd.toFixed(1));
-    hlProd.style.display = s.producao ? 'block' : 'none';
-  }
-  if (hlCam) {
-    hlCam.setAttribute('cx', x.toFixed(1));
-    hlCam.setAttribute('cy', yCam.toFixed(1));
-    hlCam.style.display = s.caminhoes ? 'block' : 'none';
-  }
-  if (hlViag) {
-    hlViag.setAttribute('cx', x.toFixed(1));
-    hlViag.setAttribute('cy', yViag.toFixed(1));
-    hlViag.style.display = s.viagens ? 'block' : 'none';
-  }
+  if (hlProd) hlProd.style.display = 'none';
+  if (hlCam) hlCam.style.display = 'none';
+  if (hlViag) hlViag.style.display = 'none';
 
   const parsHtml = p.paralisacoes.length > 0
     ? `<div class="cons-mm-tt-par">
@@ -12334,36 +12319,20 @@ function onConsMediaMovelPointer(evt, scope = 'cons') {
       </div>`
     : '';
 
-  const jWin = p.blocosJanela || 12;
-  const mediaHora = (p.mediaTon4x15 * 12).toFixed(1).replace('.', ',');
   tip.innerHTML = `
     <div class="cons-mm-tt-head">
       ${esc(p.dataFull)} • ${esc(p.hhmm)} – ${esc(p.hhmmFim)}
-      <div class="cons-mm-tt-win">Barra (5 min) • Janela ${jWin}×5m${jWin < 12 ? ' (retomada)' : ''}: ${esc(p.janelaTxt)}</div>
+      <div class="cons-mm-tt-win">Dados da barra (bloco de 5 min)</div>
     </div>
     <div class="cons-mm-tt-row">
-      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot bar"></span>Barra Produção (5m)</span>
+      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot bar"></span>Produção (5 min)</span>
       <span class="cons-mm-tt-val">${fmtTonDireto(p.tonBloco)} t</span>
     </div>
     <div class="cons-mm-tt-row">
-      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot bar-viag"></span>Barra Viagens (5m)</span>
+      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot bar-viag"></span>Viagens (5 min)</span>
       <span class="cons-mm-tt-val">${p.viagensBloco} viagem(ns)</span>
     </div>
-    <div class="cons-mm-tt-sub">Veículos no bloco 5m: ${p.caminhoesBloco}</div>
-    <div class="cons-mm-tt-row ${s.producao ? '' : 'dim'}">
-      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot" style="--mm-color:#38bdf8;"></span>Média ${jWin}×5m</span>
-      <span class="cons-mm-tt-val">${fmtTonDireto(p.mediaTon4x15)} t/5m (${mediaHora} t/h)</span>
-    </div>
-    <div class="cons-mm-tt-sub">Soma ${jWin}×5m: ${fmtTonDireto(p.somaTon4x15)} t</div>
-    <div class="cons-mm-tt-row ${s.caminhoes ? '' : 'dim'}">
-      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot" style="--mm-color:#4ade80;"></span>Veículos no Giro (3h)</span>
-      <span class="cons-mm-tt-val">${p.caminhoes12x15}</span>
-    </div>
-    <div class="cons-mm-tt-sub">Janela 3h: ${esc(p.janelaCamTxt)}</div>
-    <div class="cons-mm-tt-row ${s.viagens ? '' : 'dim'}">
-      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot" style="--mm-color:#a78bfa;"></span>Viagens (1h / ${jWin}×5m)</span>
-      <span class="cons-mm-tt-val">${p.viagens4x15}</span>
-    </div>
+    <div class="cons-mm-tt-sub">Veículos no bloco: ${p.caminhoesBloco}</div>
     ${parsHtml}`;
 
   tip.style.display = 'block';
