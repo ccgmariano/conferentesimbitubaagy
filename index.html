@@ -2799,12 +2799,21 @@
           <form id="formParalisacao" class="form-grid">
             <input type="hidden" id="parEditId" />
             <div>
-              <label>Início *</label>
-              <input type="datetime-local" id="parInicio" required />
+              <label>Início (HH:MM) *</label>
+              <input type="text" id="parInicio" inputmode="numeric" maxlength="5" placeholder="Ex.: 08:30" autocomplete="off" oninput="aplicarMascaraHoraPar(this, 'parFim')" required />
+              <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:11px;" onclick="preencherHoraAgoraPar('parInicio')">Agora</button>
+              </div>
             </div>
             <div>
-              <label>Fim *</label>
-              <input type="datetime-local" id="parFim" required />
+              <label>Fim (HH:MM) *</label>
+              <input type="text" id="parFim" inputmode="numeric" maxlength="5" placeholder="Ex.: 09:00" autocomplete="off" oninput="aplicarMascaraHoraPar(this)" required />
+              <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:11px;" onclick="preencherHoraAgoraPar('parFim')">Agora</button>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:11px;" onclick="somarMinutosFimPar(15)">+15m</button>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:11px;" onclick="somarMinutosFimPar(30)">+30m</button>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 7px;font-size:11px;" onclick="somarMinutosFimPar(60)">+1h</button>
+              </div>
             </div>
             <div>
               <label>Motivo *</label>
@@ -8304,13 +8313,94 @@ document.getElementById('formEdicaoMassa').addEventListener('submit', async (e) 
 // ============================================================================
 // 10. PARALISAÇÕES & RESUMO RÁPIDO
 // ============================================================================
+function extrairHHMMPar(raw) {
+  const s = String(raw || '').trim();
+  const m = s.match(/(\d{2}:\d{2})/);
+  return m ? m[1] : '';
+}
+
+function aplicarMascaraHoraPar(input, proximoId = '') {
+  const digitos = String(input.value || '').replace(/\D/g, '').slice(0, 4);
+  if (digitos.length >= 3) {
+    input.value = `${digitos.slice(0, 2)}:${digitos.slice(2)}`;
+  } else {
+    input.value = digitos;
+  }
+  if (digitos.length === 4 && proximoId) {
+    const hh = parseInt(digitos.slice(0, 2), 10);
+    const mm = parseInt(digitos.slice(2, 4), 10);
+    if (hh <= 23 && mm <= 59) {
+      const next = document.getElementById(proximoId);
+      if (next) { next.focus(); next.select(); }
+    }
+  }
+}
+
+function preencherHoraAgoraPar(inputId) {
+  const el = document.getElementById(inputId);
+  if (!el) return;
+  const now = new Date();
+  el.value = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  el.focus();
+}
+
+function somarMinutosFimPar(minutos) {
+  const iniEl = document.getElementById('parInicio');
+  const fimEl = document.getElementById('parFim');
+  if (!fimEl) return;
+  const m = String(iniEl ? iniEl.value : '').trim().match(/^(\d{2}):(\d{2})$/);
+  const base = new Date();
+  if (m) {
+    const hh = parseInt(m[1], 10);
+    const mm = parseInt(m[2], 10);
+    if (hh <= 23 && mm <= 59) base.setHours(hh, mm, 0, 0);
+  } else if (iniEl) {
+    iniEl.value = `${String(base.getHours()).padStart(2, '0')}:${String(base.getMinutes()).padStart(2, '0')}`;
+  }
+  base.setMinutes(base.getMinutes() + minutos);
+  fimEl.value = `${String(base.getHours()).padStart(2, '0')}:${String(base.getMinutes()).padStart(2, '0')}`;
+  fimEl.focus();
+}
+
+function montarDataHoraParalisacao(hhmmStr, periodoRef, refIniIso = null) {
+  const m = String(hhmmStr || '').trim().match(/^(\d{2}):(\d{2})$/);
+  if (!m) return null;
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+
+  const baseStr = String((periodoRef && (periodoRef.inicio || periodoRef.data)) || '').slice(0, 10);
+  const mBase = baseStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dt = mBase
+    ? new Date(parseInt(mBase[1], 10), parseInt(mBase[2], 10) - 1, parseInt(mBase[3], 10), hh, mm, 0, 0)
+    : new Date();
+  if (!mBase) dt.setHours(hh, mm, 0, 0);
+
+  const iniHoraPer = parseInt(String((periodoRef && periodoRef.inicio) || '').slice(11, 13), 10);
+  if (!isNaN(iniHoraPer) && iniHoraPer >= 18 && hh < 7) {
+    dt.setDate(dt.getDate() + 1);
+  }
+
+  if (refIniIso) {
+    const dtIni = new Date(refIniIso);
+    if (!isNaN(dtIni.getTime()) && dt.getTime() < dtIni.getTime() && (dtIni.getTime() - dt.getTime()) > 12 * 3600 * 1000) {
+      dt.setDate(dt.getDate() + 1);
+    }
+  }
+
+  const yyyy = dt.getFullYear();
+  const mo = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yyyy}-${mo}-${dd}T${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+}
+
 function editarParalisacao(id) {
   if (!exigirPermissaoEdicaoPeriodo()) return;
   const p = stateParalisacoesPeriodo.find(x => x.id === id);
   if (!p) return;
   document.getElementById('parEditId').value = p.id;
-  document.getElementById('parInicio').value = p.inicio || '';
-  document.getElementById('parFim').value = p.fim || '';
+  document.getElementById('parInicio').value = extrairHHMMPar(p.inicio);
+  document.getElementById('parFim').value = extrairHHMMPar(p.fim);
   setComboVal('parMotivo', p.motivo || '');
   setComboVal('parPorao', p.porao || '');
   setComboVal('parTerno', p.terno || '');
@@ -8333,9 +8423,17 @@ document.getElementById('formParalisacao').addEventListener('submit', async (e) 
   e.preventDefault();
   if (!periodoAtivo || !operacaoAtiva || !exigirPermissaoEdicaoPeriodo()) return;
   const editId = document.getElementById('parEditId').value;
-  const ini = document.getElementById('parInicio').value;
-  const fim = document.getElementById('parFim').value;
-  const duracaoMin = Math.max(0, Math.round((new Date(fim) - new Date(ini)) / 60000));
+  const ini = montarDataHoraParalisacao(document.getElementById('parInicio').value, periodoAtivo);
+  const fim = montarDataHoraParalisacao(document.getElementById('parFim').value, periodoAtivo, ini);
+  if (!ini || !fim) {
+    toast('Informe o horário de início e fim no formato HH:MM (ex.: 08:30).', 'error');
+    return;
+  }
+  const duracaoMin = Math.round((new Date(fim) - new Date(ini)) / 60000);
+  if (duracaoMin <= 0) {
+    toast('O horário final deve ser posterior ao horário inicial.', 'error');
+    return;
+  }
   const motivo = await ensureComboSaved('parMotivo');
   const porao = await ensureComboSaved('parPorao');
   const terno = await ensureComboSaved('parTerno');
