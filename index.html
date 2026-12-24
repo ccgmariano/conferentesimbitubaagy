@@ -11281,12 +11281,19 @@ async function renderConsolidadoEmpresa() {
         </tr>`;
     }).join('');
 
-    // 4) Tempo de Operação & Paralisações
+    // 4) Tempo de Operação & Paralisações (limita períodos em andamento ao horário atual)
+    const agoraMs = Date.now();
     let totalMinOp = 0;
     periodosOp.forEach(p => {
       if (p.inicio && p.fim) {
-        const d = Math.round((new Date(p.fim) - new Date(p.inicio)) / 60000);
-        if (d > 0) totalMinOp += d;
+        const iniMs = new Date(p.inicio).getTime();
+        const fimPrevMs = new Date(p.fim).getTime();
+        if (!isNaN(iniMs) && !isNaN(fimPrevMs) && fimPrevMs > iniMs) {
+          if (iniMs >= agoraMs) return;
+          const fimEfetivoMs = Math.min(fimPrevMs, agoraMs);
+          const d = Math.round((fimEfetivoMs - iniMs) / 60000);
+          if (d > 0) totalMinOp += d;
+        }
       } else {
         totalMinOp += 360;
       }
