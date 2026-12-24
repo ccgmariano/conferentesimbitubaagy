@@ -11121,7 +11121,11 @@ async function renderConsolidadoEmpresa() {
       }
     });
     const emOpMin = Math.max(0, totalMinOp - totalMinPar);
-    const maxMinBar = Math.max(60, totalMinOp);
+    const maxMinBar = Math.max(60, totalMinOp, emOpMin, totalMinPar);
+    const maxBarPx = 125;
+    const hTotalOp = Math.min(maxBarPx, Math.max(12, Math.round((totalMinOp / maxMinBar) * maxBarPx)));
+    const hEmOp = Math.min(maxBarPx, Math.max(12, Math.round((emOpMin / maxMinBar) * maxBarPx)));
+    const hPar = Math.min(maxBarPx, Math.max(8, Math.round((totalMinPar / maxMinBar) * maxBarPx)));
     const parMotivosOrd = Object.entries(parPorMotivo).sort((a, b) => b[1] - a[1]);
 
     // 5) Performance Geral + Tabela 00h..23h
@@ -11209,20 +11213,20 @@ async function renderConsolidadoEmpresa() {
       <div class="cons-two-col">
         <div class="cons-sec-card" style="margin-bottom:0;">
           <div class="cons-sec-title">▾ TEMPO DE OPERAÇÃO</div>
-          <div style="display:flex;align-items:flex-end;justify-content:space-around;gap:16px;height:190px;padding:16px 10px 6px 10px;border-bottom:1px solid var(--border-light);">
+          <div style="display:flex;align-items:flex-end;justify-content:space-around;gap:16px;height:190px;padding:16px 10px 6px 10px;border-bottom:1px solid var(--border-light);overflow:hidden;">
             <div style="display:flex;flex-direction:column;align-items:center;width:72px;">
               <span style="font-size:11px;font-weight:800;color:#334155;margin-bottom:4px;">${fmtDuracaoHM(totalMinOp)}</span>
-              <div style="width:46px;height:${Math.max(12, Math.round((totalMinOp / maxMinBar) * 145))}px;background:#3b38e6;border-radius:4px 4px 0 0;"></div>
+              <div style="width:46px;height:${hTotalOp}px;background:#3b38e6;border-radius:4px 4px 0 0;"></div>
               <span style="font-size:10px;font-weight:700;color:var(--text-muted);margin-top:6px;">TOTAL</span>
             </div>
             <div style="display:flex;flex-direction:column;align-items:center;width:72px;">
               <span style="font-size:11px;font-weight:800;color:#15803d;margin-bottom:4px;">${fmtDuracaoHM(emOpMin)}</span>
-              <div style="width:46px;height:${Math.max(12, Math.round((emOpMin / maxMinBar) * 145))}px;background:#16a34a;border-radius:4px 4px 0 0;"></div>
+              <div style="width:46px;height:${hEmOp}px;background:#16a34a;border-radius:4px 4px 0 0;"></div>
               <span style="font-size:10px;font-weight:700;color:var(--text-muted);margin-top:6px;">EM OPERAÇÃO</span>
             </div>
             <div style="display:flex;flex-direction:column;align-items:center;width:72px;">
               <span style="font-size:11px;font-weight:800;color:#64748b;margin-bottom:4px;">${fmtDuracaoHM(totalMinPar)}</span>
-              <div style="width:46px;height:${Math.max(8, Math.round((totalMinPar / maxMinBar) * 145))}px;background:#cbd5e1;border-radius:4px 4px 0 0;"></div>
+              <div style="width:46px;height:${hPar}px;background:#cbd5e1;border-radius:4px 4px 0 0;"></div>
               <span style="font-size:10px;font-weight:700;color:var(--text-muted);margin-top:6px;">PARALISAÇÕES</span>
             </div>
           </div>
