@@ -12213,14 +12213,18 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
       <text x="${(W - padR + 8).toFixed(1)}" y="${padT - 10}" text-anchor="start" font-size="9.5" font-weight="700" fill="${secAxisColor}">${secAxisUnit}</text>`;
   }
 
-  // Divisores verticais sutis de mudança de dia
-  let dayDividersHtml = '';
-  if (meta.multiDias) {
-    for (let i = 1; i < n; i++) {
-      if (pontos[i].dataFull !== pontos[i - 1].dataFull) {
-        const xDiv = (getX(i - 1) + getX(i)) / 2;
-        dayDividersHtml += `<line x1="${xDiv.toFixed(1)}" y1="${padT}" x2="${xDiv.toFixed(1)}" y2="${padT + chartH}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2,3" />`;
-      }
+  // Divisores verticais sutis de mudança de período (01:00, 07:00, 13:00, 19:00)
+  const getPeriodoSlotIdx = (ms) => {
+    const dt = new Date(ms);
+    const totalMin = dt.getHours() * 60 + dt.getMinutes();
+    const shifted = (totalMin - 60 + 1440) % 1440; // 01:00 = 0
+    return Math.floor(shifted / 360); // 0: 01-07, 1: 07-13, 2: 13-19, 3: 19-01
+  };
+  let periodDividersHtml = '';
+  for (let i = 1; i < n; i++) {
+    if (getPeriodoSlotIdx(pontos[i].startMs) !== getPeriodoSlotIdx(pontos[i - 1].startMs)) {
+      const xDiv = (getX(i - 1) + getX(i)) / 2;
+      periodDividersHtml += `<line x1="${xDiv.toFixed(1)}" y1="${padT}" x2="${xDiv.toFixed(1)}" y2="${padT + chartH}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="2,3" />`;
     }
   }
 
@@ -12370,7 +12374,7 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
           </linearGradient>
         </defs>
         ${gridHtml}
-        ${dayDividersHtml}
+        ${periodDividersHtml}
         ${parBandsHtml}
         ${prodSvgHtml}
         ${viagSvgHtml}
