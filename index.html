@@ -6813,14 +6813,80 @@ function renderDashboardIntegrado() {
   const saldoGeralT = totalPrevistoT - totalAcumT;
   const ritmoTotalTH = totalPeriodoT / tempo.decorridoHoras;
 
+  // Previsão de término com Média Ponderada Exponencial (EWMA) apenas de turnos ativos
+  // Ignora turnos sem produção ou com eficiência < 25% (ex.: Natal 24h, chuva o turno todo)
+  const agoraMs = Date.now();
+  const turnosAtivosHist = [];
+  outrosPeriodosOp.forEach(per => {
+    if (!per) return;
+    const dIni = per.inicio ? new Date(per.inicio) : null;
+    const dFim = per.fim ? new Date(per.fim) : null;
+    if (dIni && !isNaN(dIni) && dIni.getTime() > agoraMs) return; // turno futuro
+    const kg = Number((per.resumo && typeof per.resumo === 'object') ? per.resumo.total_kg : per.total_kg) || 0;
+    if (kg <= 0) return;
+    let durMin = 360;
+    if (dIni && dFim && !isNaN(dIni) && !isNaN(dFim) && dFim > dIni) {
+      if ((per.status || 'aberto') === 'encerrado' || agoraMs >= dFim.getTime()) {
+        durMin = (dFim.getTime() - dIni.getTime()) / 60000;
+      } else {
+        durMin = Math.max(1, (agoraMs - dIni.getTime()) / 60000);
+      }
+    }
+    if (durMin < 30) return;
+    const parMin = Number(per.total_paralisacao_min) || 0;
+    const eficTurno = (durMin - parMin) / Math.max(1, durMin);
+    if (eficTurno < 0.25) return; // descarta turno praticamente parado
+    turnosAtivosHist.push({
+      iniMs: dIni && !isNaN(dIni) ? dIni.getTime() : 0,
+      ritmoTH: (kg / 1000) / (durMin / 60)
+    });
+  });
+  turnosAtivosHist.sort((a, b) => b.iniMs - a.iniMs);
+
+  let ritmoProjetadoTH = 0;
+  let qtdTurnosBase = 0;
+  const turnoAtualValido = totalPeriodoT > 0 && tempo.decorridoMin >= 15 && (eficPct / 100) >= 0.25;
+
+  if (turnosAtivosHist.length > 0) {
+    let somaPond = 0;
+    let somaPesos = 0;
+    if (turnoAtualValido) {
+      // Amortecimento no início do turno: peso sobe gradualmente até 1.0 em 2h
+      const wAtual = Math.min(1, tempo.decorridoHoras / 2);
+      somaPond += ritmoTotalTH * wAtual;
+      somaPesos += wAtual;
+      qtdTurnosBase += 1;
+    }
+    const DECAY = 0.65;
+    turnosAtivosHist.forEach((t, idx) => {
+      const w = Math.pow(DECAY, idx + 1);
+      somaPond += t.ritmoTH * w;
+      somaPesos += w;
+      qtdTurnosBase += 1;
+    });
+    ritmoProjetadoTH = somaPesos > 0 ? (somaPond / somaPesos) : 0;
+  } else if (ritmoTotalTH > 0) {
+    ritmoProjetadoTH = ritmoTotalTH;
+    qtdTurnosBase = 1;
+  }
+
   let prevTerminoTxt = '—';
+  let prevTerminoTitle = '';
   if (saldoGeralT <= 0 && totalPrevistoT > 0) {
     prevTerminoTxt = 'Plano atingido';
-  } else if (ritmoTotalTH > 0 && saldoGeralT > 0) {
-    const hRest = saldoGeralT / ritmoTotalTH;
-    const hInt = Math.floor(hRest);
-    const mInt = Math.round((hRest - hInt) * 60);
-    prevTerminoTxt = `+${hInt}h ${String(mInt).padStart(2, '0')}min`;
+  } else if (ritmoProjetadoTH > 0 && saldoGeralT > 0) {
+    const hRest = saldoGeralT / ritmoProjetadoTH;
+    const totalMinRest = Math.max(1, Math.round(hRest * 60));
+    const hInt = Math.floor(totalMinRest / 60);
+    const mInt = totalMinRest % 60;
+    const perRestStr = (hRest / 6).toFixed(1).replace('.', ',');
+    const dtPrev = new Date(agoraMs + totalMinRest * 60000);
+    const dd = String(dtPrev.getDate()).padStart(2, '0');
+    const mm = String(dtPrev.getMonth() + 1).padStart(2, '0');
+    const hh = String(dtPrev.getHours()).padStart(2, '0');
+    const mi = String(dtPrev.getMinutes()).padStart(2, '0');
+    prevTerminoTxt = `+${hInt}h ${String(mInt).padStart(2, '0')}min (${dd}/${mm} ${hh}:${mi} • ~${perRestStr} per.)`;
+    prevTerminoTitle = `Ritmo projetado: ${ritmoProjetadoTH.toFixed(1).replace('.', ',')} t/h (EWMA • ${qtdTurnosBase} turno${qtdTurnosBase > 1 ? 's' : ''} ativo${qtdTurnosBase > 1 ? 's' : ''})`;
   }
 
   // PROA (Esquerda — alinhada aos 288px: convés em y=108, casco em y=108..272, quilha em y=272..288)
@@ -7223,7 +7289,7 @@ function renderDashboardIntegrado() {
         <div class="ship-float-box sf-saldo ${saldoGeralT < 0 ? 'sf-over' : ''}">
           <div class="sf-title">Saldo do Navio</div>
           <div class="sf-main">${fmtTonDireto(saldoGeralT)} t<span class="sf-unit">${saldoGeralT < 0 ? 'excedente' : 'restante'}</span></div>
-          <div class="sf-sub">Acum.: ${fmtTonDireto(totalAcumT)} / ${fmtTonClean(totalPrevistoT)} t • Prev.: ${prevTerminoTxt}</div>
+          <div class="sf-sub">Acum.: ${fmtTonDireto(totalAcumT)} / ${fmtTonClean(totalPrevistoT)} t • <span title="${esc(prevTerminoTitle)}" style="cursor:${prevTerminoTitle ? 'help' : 'default'};">Prev.: ${prevTerminoTxt}</span></div>
         </div>
       </div>
 
