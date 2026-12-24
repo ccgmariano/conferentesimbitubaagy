@@ -12582,6 +12582,9 @@ function renderTabelaUsuariosAdmin() {
             ${!isSelf && st !== 'BLOQUEADO'
               ? `<button type="button" class="btn btn-xs btn-warning" onclick="atualizarUsuarioSistemaAdmin('${esc(u.uid)}', { status: 'BLOQUEADO' })">🚫 Bloquear</button>`
               : ''}
+            ${!isSelf
+              ? `<button type="button" class="btn btn-xs btn-soft-danger" title="Apagar usuário" onclick="excluirUsuarioSistemaAdmin('${esc(u.uid)}')">🗑️ Apagar</button>`
+              : ''}
           </div>
         </td>
       </tr>`;
@@ -12600,6 +12603,23 @@ async function atualizarUsuarioSistemaAdmin(uid, payload) {
     toast('Usuário atualizado com sucesso!', 'success');
   } catch (err) {
     toast('Erro ao atualizar usuário: ' + (err.message || err), 'error');
+  }
+}
+
+async function excluirUsuarioSistemaAdmin(uid) {
+  if (!isAdminUser(currentUser)) return;
+  if (currentUser && uid === currentUser.uid) {
+    toast('Você não pode apagar seu próprio usuário administrador.', 'error');
+    return;
+  }
+  const u = stateUsersSistema.find(x => x.uid === uid);
+  const label = u ? `${u.nome || 'Sem nome'} (${u.email || uid})` : uid;
+  if (!confirm(`Apagar permanentemente o cadastro de "${label}"?\n\nO usuário perderá imediatamente o acesso ao sistema.`)) return;
+  try {
+    await db.collection(COL.USERS).doc(uid).delete();
+    toast('Usuário apagado com sucesso!', 'info');
+  } catch (err) {
+    toast('Erro ao apagar usuário: ' + (err.message || err), 'error');
   }
 }
 
