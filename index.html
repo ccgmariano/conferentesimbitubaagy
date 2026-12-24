@@ -1446,7 +1446,8 @@
       margin-top: 1px;
     }
     .cons-mm-card-sub {
-      font-size: 10.5px;
+      font-size: 15.5px;
+      line-height: 1.25;
       color: var(--text-muted);
       font-weight: 600;
     }
@@ -11929,10 +11930,12 @@ async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
       ? pontos.reduce((s, p) => s + p.caminhoes12x15, 0) / pontos.length
       : 0;
     const maxCam12 = pontos.reduce((m, p) => Math.max(m, p.caminhoes12x15), 0);
+    const ultCam12 = pontos.length > 0 ? pontos[pontos.length - 1].caminhoes12x15 : 0;
     const mediaViag4 = pontos.length > 0
       ? pontos.reduce((s, p) => s + p.viagens4x15, 0) / pontos.length
       : 0;
     const maxViag4 = pontos.reduce((m, p) => Math.max(m, p.viagens4x15), 0);
+    const viagensUlt6h = pontos.slice(-24).reduce((s, p) => s + p.viagensBloco, 0);
 
     consMediaMovelState.pontos = pontos;
     consMediaMovelState.meta = {
@@ -11948,8 +11951,10 @@ async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
       picoBloco,
       mediaCam12,
       maxCam12,
+      ultCam12,
       mediaViag4,
       maxViag4,
+      viagensUlt6h,
       multiDias: pontos.length > 1 && pontos[0].dataFull !== pontos[pontos.length - 1].dataFull
     };
 
@@ -11987,29 +11992,29 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
     <div class="cons-mm-toggles">
       <button type="button" class="cons-mm-card ${s.producao ? 'active' : ''}" style="--mm-color:#0284c7;--mm-bg:#f0f9ff;" onclick="toggleSerieConsMediaMovel('producao','${scope}')">
         <div class="cons-mm-card-top">
-          <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Produção (Média 4×15m)</span>
+          <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Produção (por hora)</span>
           <span class="cons-mm-pill">${s.producao ? 'LIGADA' : 'DESL.'}</span>
         </div>
-        <div class="cons-mm-card-val">${fmt1(meta.mediaGeralProd)} t/15m</div>
-        <div class="cons-mm-card-sub">Pico: ${fmt1(meta.picoProd)} t/15m • Total ${fmtTonDireto(meta.totalTonSel)} t</div>
+        <div class="cons-mm-card-val">${fmt1(meta.mediaGeralProd * 4)} t/h</div>
+        <div class="cons-mm-card-sub">Pico: ${fmt1(meta.picoProd * 4)} t/h • Total ${fmtTonDireto(meta.totalTonSel)} t</div>
       </button>
 
       <button type="button" class="cons-mm-card ${s.caminhoes ? 'active' : ''}" style="--mm-color:#16a34a;--mm-bg:#f0fdf4;" onclick="toggleSerieConsMediaMovel('caminhoes','${scope}')">
         <div class="cons-mm-card-top">
-          <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Caminhões Únicos</span>
+          <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Veículos no Giro</span>
           <span class="cons-mm-pill">${s.caminhoes ? 'LIGADA' : 'DESL.'}</span>
         </div>
-        <div class="cons-mm-card-val">${fmt1(meta.mediaCam12)} cam.</div>
-        <div class="cons-mm-card-sub">Janela 3h (12×15m) • Máx: ${meta.maxCam12} simultâneos</div>
+        <div class="cons-mm-card-val">${meta.ultCam12} veíc.</div>
+        <div class="cons-mm-card-sub">Janela de 3h</div>
       </button>
 
       <button type="button" class="cons-mm-card ${s.viagens ? 'active' : ''}" style="--mm-color:#7c3aed;--mm-bg:#f5f3ff;" onclick="toggleSerieConsMediaMovel('viagens','${scope}')">
         <div class="cons-mm-card-top">
-          <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Nº de Viagens</span>
+          <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Viagens por Hora</span>
           <span class="cons-mm-pill">${s.viagens ? 'LIGADA' : 'DESL.'}</span>
         </div>
-        <div class="cons-mm-card-val">${fmt1(meta.mediaViag4)} viag.</div>
-        <div class="cons-mm-card-sub">Janela 4×15m • Máx: ${meta.maxViag4} • Total: ${meta.totalViagensSel}</div>
+        <div class="cons-mm-card-val">${fmt1(meta.mediaViag4)} viag./h</div>
+        <div class="cons-mm-card-sub">Período 6h: ${meta.viagensUlt6h} viagens</div>
       </button>
 
       <button type="button" class="cons-mm-card ${s.paralisacoes ? 'active' : ''}" style="--mm-color:#dc2626;--mm-bg:#fef2f2;" onclick="toggleSerieConsMediaMovel('paralisacoes','${scope}')">
@@ -12018,7 +12023,7 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
           <span class="cons-mm-pill">${s.paralisacoes ? 'LIGADA' : 'DESL.'}</span>
         </div>
         <div class="cons-mm-card-val">${fmtDuracaoHM(meta.totalParMinSel)}</div>
-        <div class="cons-mm-card-sub">${meta.blocosComPar} bloco(s) de 15m • ${meta.totalParEventosSel} evento(s)</div>
+        <div class="cons-mm-card-sub">${meta.totalParEventosSel} evento(s)</div>
       </button>
     </div>`;
 
