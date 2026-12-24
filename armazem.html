@@ -759,14 +759,17 @@ function renderListaEnviados(lista) {
     tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:#64748b;padding:18px;">Nenhum ticket enviado por ${esc(armazemAtivo)} ainda.</td></tr>`;
     return;
   }
+  const podeAdmin = isAdminUser(currentUser);
   tbody.innerHTML = lista.map(t => {
     const conferido = String(t.status || 'pendente').toLowerCase() === 'conferido';
     const statusHtml = conferido
       ? `<span class="badge badge-green" title="${esc(t.conferido_periodo_label || '')}">Conferido</span>`
       : `<span class="badge badge-amber">Pendente</span>`;
     const acaoHtml = conferido
-      ? `<span style="font-size:11px;color:#64748b;">Lançado</span>`
-      : `<button type="button" class="btn btn-sm btn-soft-danger" onclick="excluirTicketExterno('${t.id}')">🗑️</button>`;
+      ? (podeAdmin
+          ? `<span style="font-size:11px;color:#64748b;margin-right:4px;">Lançado</span><button type="button" class="btn btn-sm btn-soft-danger" title="Remover ticket (Admin)" onclick="excluirTicketExterno('${t.id}', true)">🗑️</button>`
+          : `<span style="font-size:11px;color:#64748b;">Lançado</span>`)
+      : `<button type="button" class="btn btn-sm btn-soft-danger" onclick="excluirTicketExterno('${t.id}', false)">🗑️</button>`;
     return `
     <tr>
       <td><strong>${esc(t.navio || '—')}</strong></td>
@@ -795,8 +798,11 @@ function escutarTicketsEnviados() {
     });
 }
 
-async function excluirTicketExterno(id) {
-  if (!confirm('Remover este ticket enviado?')) return;
+async function excluirTicketExterno(id, jaConferido = false) {
+  const msg = jaConferido
+    ? 'Este ticket consta como Conferido/Lançado. Deseja remover mesmo assim (ação Admin)?'
+    : 'Remover este ticket enviado?';
+  if (!confirm(msg)) return;
   await db.collection(COL.TICKETS_EXTERNOS).doc(id).delete();
   toast('Ticket removido.', 'info');
 }
@@ -1041,6 +1047,15 @@ document.getElementById('formTicketExterno').addEventListener('submit', async (e
       enviado_por_nome: perfilArmazem ? (perfilArmazem.nome || '') : '',
       criado_em: new Date().toISOString()
     };
+
+    const dupSnap = await db.collection(COL.TICKETS_EXTERNOS)
+      .where('operacao_id', '==', op.id)
+      .get();
+    const jaExiste = dupSnap.docs.some(d => String((d.data() || {}).ticket_id || '').trim() === payload.ticket_id);
+    if (jaExiste) {
+      toast(`O ticket #${payload.ticket_id} já foi enviado para esta operação!`, 'error');
+      return;
+    }
 
     await db.collection(COL.TICKETS_EXTERNOS).add(payload);
     toast(`Ticket #${payload.ticket_id} (${payload.placa}) enviado para a fila do navio!`, 'success');

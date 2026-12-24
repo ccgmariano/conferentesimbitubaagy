@@ -5866,16 +5866,46 @@ async function alternarStatusPeriodoAtivo() {
 }
 
 async function excluirPeriodo(periodoId) {
-  if (!confirm('Confirma excluir este período?')) return;
-  await db.collection(COL.PERIODOS).doc(periodoId).delete();
-  if (periodoAtivo && periodoAtivo.id === periodoId) {
-    pararTimerAutoLancamento();
-    autoLancamentoAtivo = false;
-    periodoAtivo = null;
-    document.getElementById('navConferencia').classList.add('hidden');
-    navegar('operacoes');
+  if (!confirm('Confirma excluir este período? As pesagens e paralisações vinculadas serão removidas e eventuais tickets de armazém voltarão para Pendente.')) return;
+  try {
+    const [pesSnap, parSnap, extSnap] = await Promise.all([
+      db.collection(COL.PESAGENS).where('periodo_id', '==', periodoId).get(),
+      db.collection(COL.PARALISACOES).where('periodo_id', '==', periodoId).get(),
+      db.collection(COL.TICKETS_EXTERNOS).where('conferido_periodo_id', '==', periodoId).get()
+    ]);
+
+    const ops = [];
+    pesSnap.forEach(d => ops.push(b => b.delete(d.ref)));
+    parSnap.forEach(d => ops.push(b => b.delete(d.ref)));
+    extSnap.forEach(d => ops.push(b => b.update(d.ref, {
+      status: 'pendente',
+      conferido_periodo_id: '',
+      conferido_periodo_label: '',
+      conferido_em: '',
+      conferido_por: ''
+    })));
+    ops.push(b => b.delete(db.collection(COL.PERIODOS).doc(periodoId)));
+
+    for (let i = 0; i < ops.length; i += 400) {
+      const batch = db.batch();
+      ops.slice(i, i + 400).forEach(fn => fn(batch));
+      await batch.commit();
+    }
+
+    if (periodoAtivo && periodoAtivo.id === periodoId) {
+      pararTimerAutoLancamento();
+      autoLancamentoAtivo = false;
+      periodoAtivo = null;
+      document.getElementById('navConferencia').classList.add('hidden');
+      navegar('operacoes');
+    }
+    const qtdReabertos = extSnap.size;
+    toast(qtdReabertos > 0
+      ? `Período excluído (${qtdReabertos} ticket(s) de armazém voltaram para Pendente).`
+      : 'Período excluído.', 'success');
+  } catch (err) {
+    toast('Erro ao excluir período: ' + err.message, 'error');
   }
-  toast('Período excluído.', 'success');
 }
 
 function atualizarCabecalhoPeriodoAtivo() {
@@ -8046,7 +8076,12 @@ function encontrarExtTicketIdPorPesagem(p) {
   if (!p) return '';
   if (p.ext_ticket_doc_id) return p.ext_ticket_doc_id;
   if (String(p.origem_registro || '').startsWith('armazem') && p.ticket) {
-    const match = stateTicketsExternos.find(t => String(t.ticket_id || '').trim() === String(p.ticket).trim());
+    const tk = String(p.ticket).trim();
+    const candidatos = stateTicketsExternos.filter(t => String(t.ticket_id || '').trim() === tk);
+    const match =
+      candidatos.find(t => String(t.status || '').toLowerCase() === 'conferido' && periodoAtivo && t.conferido_periodo_id === periodoAtivo.id) ||
+      candidatos.find(t => String(t.status || '').toLowerCase() === 'conferido') ||
+      candidatos[0];
     if (match && match._ext_id) return match._ext_id;
   }
   return '';
