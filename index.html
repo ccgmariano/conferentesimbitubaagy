@@ -8768,12 +8768,33 @@ function renderRelSaldos(box, op) {
       }
     </div>
 
-    <div class="card">
-      <div class="card-header">
-        <span class="card-title">📈 Produção por Hora ao Longo da Operação (t/h)</span>
-        <span class="subtitle">Curva horária acumulada de todos os turnos</span>
+    <div class="card" id="saldos_cardConsMediaMovel">
+      <div class="cons-mm-header">
+        <div class="cons-mm-header-left">
+          <span class="card-title">📈 Produção ao Longo da Operação</span>
+          <div class="cons-mm-sub" id="saldos_consMediaMovelSub">Carregando série de blocos de 15 minutos...</div>
+        </div>
+        <div class="cons-mm-controls no-print">
+          <label for="saldos_selConsMediaMovelAlcance">Alcance:</label>
+          <select id="saldos_selConsMediaMovelAlcance" onchange="onChangeConsMediaMovelAlcance('saldos')">
+            <option value="all">Operação toda</option>
+            <option value="1">Último 1 período</option>
+            <option value="2">Últimos 2 períodos</option>
+            <option value="3">Últimos 3 períodos</option>
+            <option value="4">Últimos 4 períodos</option>
+            <option value="6">Últimos 6 períodos</option>
+            <option value="8">Últimos 8 períodos</option>
+            <option value="custom">Personalizado</option>
+          </select>
+          <span id="saldos_consMediaMovelCustomWrap" class="cons-mm-custom-wrap hidden">
+            <input type="number" id="saldos_inpConsMediaMovelCustom" min="1" max="999" value="2" oninput="onInputConsMediaMovelCustom('saldos')" onchange="onInputConsMediaMovelCustom('saldos')" />
+            <span>período(s)</span>
+          </span>
+        </div>
       </div>
-      ${gerarSVGGraficoLinhaPorHoraFromMap(aggOp.por_hora)}
+      <div id="saldos_consMediaMovelBody">
+        <div class="subtitle" style="text-align:center;padding:24px;">⏳ Carregando blocos de 15 minutos e paralisações...</div>
+      </div>
     </div>
 
     <div class="card">
@@ -8785,6 +8806,8 @@ function renderRelSaldos(box, op) {
         </table>
       </div>
     </div>`;
+
+  inicializarGraficoMediaMovelConsolidado(op, periodosOp, 'saldos');
 }
 
 function gerarSVGGraficoLinhaPorHoraFromMap(porHoraMap) {
@@ -11356,22 +11379,53 @@ async function renderConsolidadoEmpresa() {
   }
 }
 
-const consMediaMovelState = {
-  opId: null,
-  periodosOp: [],
-  alcance: 'all',
-  customQtd: 2,
-  series: {
-    producao: true,
-    caminhoes: false,
-    viagens: false,
-    paralisacoes: false
-  },
-  pontos: [],
-  meta: null,
-  geom: null,
-  renderToken: 0
+function criarEstadoMediaMovel() {
+  return {
+    opId: null,
+    periodosOp: [],
+    alcance: 'all',
+    customQtd: 2,
+    series: {
+      producao: true,
+      caminhoes: false,
+      viagens: false,
+      paralisacoes: false
+    },
+    pontos: [],
+    meta: null,
+    geom: null,
+    renderToken: 0
+  };
+}
+
+const mediaMovelStates = {
+  cons: criarEstadoMediaMovel(),
+  saldos: criarEstadoMediaMovel()
 };
+
+function getMediaMovelState(scope = 'cons') {
+  if (!mediaMovelStates[scope]) mediaMovelStates[scope] = criarEstadoMediaMovel();
+  return mediaMovelStates[scope];
+}
+
+function getMediaMovelIds(scope = 'cons') {
+  const p = scope === 'cons' ? '' : `${scope}_`;
+  return {
+    selAlcance: `${p}selConsMediaMovelAlcance`,
+    wrapCustom: `${p}consMediaMovelCustomWrap`,
+    inpCustom: `${p}inpConsMediaMovelCustom`,
+    sub: `${p}consMediaMovelSub`,
+    body: `${p}consMediaMovelBody`,
+    chartWrap: `${p}consMmChartWrap`,
+    svg: `${p}consMmSvg`,
+    grad: `${p}gradConsMediaMovel4x15`,
+    tooltip: `${p}consMmTooltip`,
+    crosshair: `${p}consMmCrosshair`,
+    hlProd: `${p}consMmHlProd`,
+    hlViag: `${p}consMmHlViag`,
+    hlCam: `${p}consMmHlCam`
+  };
+}
 
 function parseConsDataHoraMs(raw, periodoRef) {
   const s = String(raw || '').trim();
@@ -11451,7 +11505,9 @@ function fmtBlocoDataCompleta(ms) {
   return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
 }
 
-function inicializarGraficoMediaMovelConsolidado(op, periodosOp) {
+function inicializarGraficoMediaMovelConsolidado(op, periodosOp, scope = 'cons') {
+  const consMediaMovelState = getMediaMovelState(scope);
+  const ids = getMediaMovelIds(scope);
   if (consMediaMovelState.opId !== op.id) {
     consMediaMovelState.opId = op.id;
     consMediaMovelState.alcance = 'all';
@@ -11465,44 +11521,51 @@ function inicializarGraficoMediaMovelConsolidado(op, periodosOp) {
   }
   consMediaMovelState.periodosOp = Array.isArray(periodosOp) ? periodosOp : [];
 
-  const sel = document.getElementById('selConsMediaMovelAlcance');
-  const wrapCustom = document.getElementById('consMediaMovelCustomWrap');
-  const inpCustom = document.getElementById('inpConsMediaMovelCustom');
+  const sel = document.getElementById(ids.selAlcance);
+  const wrapCustom = document.getElementById(ids.wrapCustom);
+  const inpCustom = document.getElementById(ids.inpCustom);
   if (sel) sel.value = consMediaMovelState.alcance;
   if (inpCustom) inpCustom.value = String(consMediaMovelState.customQtd || 2);
   if (wrapCustom) wrapCustom.classList.toggle('hidden', consMediaMovelState.alcance !== 'custom');
 
-  atualizarGraficoMediaMovelConsolidado();
+  atualizarGraficoMediaMovelConsolidado(scope);
 }
 
-function onChangeConsMediaMovelAlcance() {
-  const sel = document.getElementById('selConsMediaMovelAlcance');
-  const wrapCustom = document.getElementById('consMediaMovelCustomWrap');
+function onChangeConsMediaMovelAlcance(scope = 'cons') {
+  const consMediaMovelState = getMediaMovelState(scope);
+  const ids = getMediaMovelIds(scope);
+  const sel = document.getElementById(ids.selAlcance);
+  const wrapCustom = document.getElementById(ids.wrapCustom);
   if (!sel) return;
   consMediaMovelState.alcance = sel.value || 'all';
   if (wrapCustom) wrapCustom.classList.toggle('hidden', consMediaMovelState.alcance !== 'custom');
-  atualizarGraficoMediaMovelConsolidado();
+  atualizarGraficoMediaMovelConsolidado(scope);
 }
 
-function onInputConsMediaMovelCustom() {
-  const inp = document.getElementById('inpConsMediaMovelCustom');
+function onInputConsMediaMovelCustom(scope = 'cons') {
+  const consMediaMovelState = getMediaMovelState(scope);
+  const ids = getMediaMovelIds(scope);
+  const inp = document.getElementById(ids.inpCustom);
   if (!inp) return;
   const val = parseInt(inp.value, 10);
   if (!isNaN(val) && val >= 1) {
     consMediaMovelState.customQtd = Math.min(999, val);
-    atualizarGraficoMediaMovelConsolidado();
+    atualizarGraficoMediaMovelConsolidado(scope);
   }
 }
 
-function toggleSerieConsMediaMovel(chave) {
+function toggleSerieConsMediaMovel(chave, scope = 'cons') {
+  const consMediaMovelState = getMediaMovelState(scope);
   if (!Object.prototype.hasOwnProperty.call(consMediaMovelState.series, chave)) return;
   consMediaMovelState.series[chave] = !consMediaMovelState.series[chave];
-  renderizarGraficoMediaMovelDOM();
+  renderizarGraficoMediaMovelDOM(scope);
 }
 
-async function atualizarGraficoMediaMovelConsolidado() {
-  const body = document.getElementById('consMediaMovelBody');
-  const sub = document.getElementById('consMediaMovelSub');
+async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
+  const consMediaMovelState = getMediaMovelState(scope);
+  const ids = getMediaMovelIds(scope);
+  const body = document.getElementById(ids.body);
+  const sub = document.getElementById(ids.sub);
   if (!body) return;
 
   const periodosOp = consMediaMovelState.periodosOp || [];
@@ -11799,15 +11862,17 @@ async function atualizarGraficoMediaMovelConsolidado() {
       sub.textContent = `${alcanceTxt} • ${pontos.length} bloco(s) contínuos de 15 min • Média móvel 4×15m (expansiva 1→4 na retomada)`;
     }
 
-    renderizarGraficoMediaMovelDOM();
+    renderizarGraficoMediaMovelDOM(scope);
   } catch (err) {
     if (token !== consMediaMovelState.renderToken) return;
     body.innerHTML = `<div class="alert alert-err" style="margin-bottom:0;">Erro ao carregar gráfico de média móvel: ${esc(err.message)}</div>`;
   }
 }
 
-function renderizarGraficoMediaMovelDOM() {
-  const body = document.getElementById('consMediaMovelBody');
+function renderizarGraficoMediaMovelDOM(scope = 'cons') {
+  const consMediaMovelState = getMediaMovelState(scope);
+  const ids = getMediaMovelIds(scope);
+  const body = document.getElementById(ids.body);
   if (!body) return;
   const pontos = consMediaMovelState.pontos || [];
   const meta = consMediaMovelState.meta;
@@ -11822,7 +11887,7 @@ function renderizarGraficoMediaMovelDOM() {
 
   const cardsHtml = `
     <div class="cons-mm-toggles">
-      <button type="button" class="cons-mm-card ${s.producao ? 'active' : ''}" style="--mm-color:#0284c7;--mm-bg:#f0f9ff;" onclick="toggleSerieConsMediaMovel('producao')">
+      <button type="button" class="cons-mm-card ${s.producao ? 'active' : ''}" style="--mm-color:#0284c7;--mm-bg:#f0f9ff;" onclick="toggleSerieConsMediaMovel('producao','${scope}')">
         <div class="cons-mm-card-top">
           <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Produção (Média 4×15m)</span>
           <span class="cons-mm-pill">${s.producao ? 'LIGADA' : 'DESL.'}</span>
@@ -11831,7 +11896,7 @@ function renderizarGraficoMediaMovelDOM() {
         <div class="cons-mm-card-sub">Pico: ${fmt1(meta.picoProd)} t/15m • Total ${fmtTonDireto(meta.totalTonSel)} t</div>
       </button>
 
-      <button type="button" class="cons-mm-card ${s.caminhoes ? 'active' : ''}" style="--mm-color:#16a34a;--mm-bg:#f0fdf4;" onclick="toggleSerieConsMediaMovel('caminhoes')">
+      <button type="button" class="cons-mm-card ${s.caminhoes ? 'active' : ''}" style="--mm-color:#16a34a;--mm-bg:#f0fdf4;" onclick="toggleSerieConsMediaMovel('caminhoes','${scope}')">
         <div class="cons-mm-card-top">
           <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Caminhões Únicos</span>
           <span class="cons-mm-pill">${s.caminhoes ? 'LIGADA' : 'DESL.'}</span>
@@ -11840,7 +11905,7 @@ function renderizarGraficoMediaMovelDOM() {
         <div class="cons-mm-card-sub">Janela 3h (12×15m) • Máx: ${meta.maxCam12} simultâneos</div>
       </button>
 
-      <button type="button" class="cons-mm-card ${s.viagens ? 'active' : ''}" style="--mm-color:#7c3aed;--mm-bg:#f5f3ff;" onclick="toggleSerieConsMediaMovel('viagens')">
+      <button type="button" class="cons-mm-card ${s.viagens ? 'active' : ''}" style="--mm-color:#7c3aed;--mm-bg:#f5f3ff;" onclick="toggleSerieConsMediaMovel('viagens','${scope}')">
         <div class="cons-mm-card-top">
           <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Nº de Viagens</span>
           <span class="cons-mm-pill">${s.viagens ? 'LIGADA' : 'DESL.'}</span>
@@ -11849,7 +11914,7 @@ function renderizarGraficoMediaMovelDOM() {
         <div class="cons-mm-card-sub">Janela 4×15m • Máx: ${meta.maxViag4} • Total: ${meta.totalViagensSel}</div>
       </button>
 
-      <button type="button" class="cons-mm-card ${s.paralisacoes ? 'active' : ''}" style="--mm-color:#dc2626;--mm-bg:#fef2f2;" onclick="toggleSerieConsMediaMovel('paralisacoes')">
+      <button type="button" class="cons-mm-card ${s.paralisacoes ? 'active' : ''}" style="--mm-color:#dc2626;--mm-bg:#fef2f2;" onclick="toggleSerieConsMediaMovel('paralisacoes','${scope}')">
         <div class="cons-mm-card-top">
           <span class="cons-mm-card-title"><span class="cons-mm-dot band"></span>Paralisações</span>
           <span class="cons-mm-pill">${s.paralisacoes ? 'LIGADA' : 'DESL.'}</span>
@@ -11977,7 +12042,7 @@ function renderizarGraficoMediaMovelDOM() {
       : '';
 
     prodSvgHtml = `
-      ${areaProd ? `<polygon points="${areaProd}" fill="url(#gradConsMediaMovel4x15)" />` : ''}
+      ${areaProd ? `<polygon points="${areaProd}" fill="url(#${ids.grad})" />` : ''}
       ${n > 1 ? `<polyline points="${polyProd}" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />` : ''}
       <line x1="${padL}" y1="${yMedia.toFixed(1)}" x2="${W - padR}" y2="${yMedia.toFixed(1)}" stroke="#f59e0b" stroke-width="1.7" stroke-dasharray="5,4" />
       <text x="${(W - padR - 4).toFixed(1)}" y="${lblMediaY.toFixed(1)}" text-anchor="end" font-size="10" font-weight="700" fill="#b45309">Média: ${fmt1(meta.mediaGeralProd)} t/15m</text>
@@ -12045,10 +12110,10 @@ function renderizarGraficoMediaMovelDOM() {
 
   body.innerHTML = `
     ${cardsHtml}
-    <div class="cons-mm-chart-wrap" id="consMmChartWrap">
-      <svg id="consMmSvg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:310px;display:block;">
+    <div class="cons-mm-chart-wrap" id="${ids.chartWrap}">
+      <svg id="${ids.svg}" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-height:310px;display:block;">
         <defs>
-          <linearGradient id="gradConsMediaMovel4x15" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="${ids.grad}" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="#0284c7" stop-opacity="0.25" />
             <stop offset="100%" stop-color="#0284c7" stop-opacity="0.02" />
           </linearGradient>
@@ -12061,28 +12126,30 @@ function renderizarGraficoMediaMovelDOM() {
         ${viagSvgHtml}
         ${camSvgHtml}
         ${xLabelsHtml}
-        <line id="consMmCrosshair" x1="0" y1="${padT}" x2="0" y2="${padT + chartH}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,3" style="display:none;pointer-events:none;" />
-        <circle id="consMmHlProd" cx="0" cy="0" r="5.2" fill="#0284c7" stroke="#ffffff" stroke-width="2" style="display:none;pointer-events:none;" />
-        <circle id="consMmHlViag" cx="0" cy="0" r="4.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2" style="display:none;pointer-events:none;" />
-        <circle id="consMmHlCam" cx="0" cy="0" r="4.8" fill="#16a34a" stroke="#ffffff" stroke-width="2" style="display:none;pointer-events:none;" />
+        <line id="${ids.crosshair}" x1="0" y1="${padT}" x2="0" y2="${padT + chartH}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="3,3" style="display:none;pointer-events:none;" />
+        <circle id="${ids.hlProd}" cx="0" cy="0" r="5.2" fill="#0284c7" stroke="#ffffff" stroke-width="2" style="display:none;pointer-events:none;" />
+        <circle id="${ids.hlViag}" cx="0" cy="0" r="4.8" fill="#7c3aed" stroke="#ffffff" stroke-width="2" style="display:none;pointer-events:none;" />
+        <circle id="${ids.hlCam}" cx="0" cy="0" r="4.8" fill="#16a34a" stroke="#ffffff" stroke-width="2" style="display:none;pointer-events:none;" />
         <rect x="${padL}" y="${padT}" width="${chartW}" height="${chartH}" fill="transparent" style="cursor:crosshair;"
-          onmousemove="onConsMediaMovelPointer(event)"
-          onclick="onConsMediaMovelPointer(event)"
-          ontouchstart="onConsMediaMovelPointer(event)"
-          ontouchmove="onConsMediaMovelPointer(event)"
-          onmouseleave="esconderTooltipConsMediaMovel()" />
+          onmousemove="onConsMediaMovelPointer(event,'${scope}')"
+          onclick="onConsMediaMovelPointer(event,'${scope}')"
+          ontouchstart="onConsMediaMovelPointer(event,'${scope}')"
+          ontouchmove="onConsMediaMovelPointer(event,'${scope}')"
+          onmouseleave="esconderTooltipConsMediaMovel('${scope}')" />
       </svg>
-      <div id="consMmTooltip" class="cons-mm-tooltip"></div>
+      <div id="${ids.tooltip}" class="cons-mm-tooltip"></div>
     </div>
     <div class="cons-mm-legend">${legendItems.join('')}</div>`;
 }
 
-function onConsMediaMovelPointer(evt) {
+function onConsMediaMovelPointer(evt, scope = 'cons') {
+  const consMediaMovelState = getMediaMovelState(scope);
+  const ids = getMediaMovelIds(scope);
   const geom = consMediaMovelState.geom;
   const pontos = consMediaMovelState.pontos;
-  const svg = document.getElementById('consMmSvg');
-  const wrap = document.getElementById('consMmChartWrap');
-  const tip = document.getElementById('consMmTooltip');
+  const svg = document.getElementById(ids.svg);
+  const wrap = document.getElementById(ids.chartWrap);
+  const tip = document.getElementById(ids.tooltip);
   if (!geom || !pontos || pontos.length === 0 || !svg || !wrap || !tip) return;
 
   const pt = (evt.touches && evt.touches[0]) ? evt.touches[0] : evt;
@@ -12100,10 +12167,10 @@ function onConsMediaMovelPointer(evt) {
   const yCam = geom.padT + geom.chartH - (p.caminhoes12x15 / geom.maxSec) * geom.chartH;
   const yViag = geom.padT + geom.chartH - (p.viagens4x15 / geom.maxSec) * geom.chartH;
 
-  const cross = document.getElementById('consMmCrosshair');
-  const hlProd = document.getElementById('consMmHlProd');
-  const hlCam = document.getElementById('consMmHlCam');
-  const hlViag = document.getElementById('consMmHlViag');
+  const cross = document.getElementById(ids.crosshair);
+  const hlProd = document.getElementById(ids.hlProd);
+  const hlCam = document.getElementById(ids.hlCam);
+  const hlViag = document.getElementById(ids.hlViag);
   const s = consMediaMovelState.series;
 
   if (cross) {
@@ -12179,10 +12246,11 @@ function onConsMediaMovelPointer(evt) {
   tip.style.top = `${Math.round(relY)}px`;
 }
 
-function esconderTooltipConsMediaMovel() {
-  const tip = document.getElementById('consMmTooltip');
+function esconderTooltipConsMediaMovel(scope = 'cons') {
+  const ids = getMediaMovelIds(scope);
+  const tip = document.getElementById(ids.tooltip);
   if (tip) tip.style.display = 'none';
-  ['consMmCrosshair', 'consMmHlProd', 'consMmHlCam', 'consMmHlViag'].forEach(id => {
+  [ids.crosshair, ids.hlProd, ids.hlCam, ids.hlViag].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });
