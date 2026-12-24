@@ -11309,9 +11309,9 @@ async function renderConsolidadoEmpresa() {
     // 5) Performance Geral + Tabela 00h..23h
     const placasUnicas = placasUnicasSet.size;
     const mediaTonVeic = totalViagens > 0 ? totalRealT / totalViagens : 0;
-    const horasEfetivas = Math.max(1, emOpMin / 60);
-    const mediaTonHora = totalRealT / horasEfetivas;
-    const mediaVeicHora = totalViagens / horasEfetivas;
+    const horasBrutas = Math.max(1, totalMinOp / 60);
+    const mediaTonHora = totalRealT / horasBrutas;
+    const mediaVeicHora = totalViagens / horasBrutas;
 
     const renderTabela12h = (slice) => `
       <div class="table-wrap">
@@ -11974,6 +11974,26 @@ async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
     });
     const mediaGiroMin = qtdGiros > 0 ? (somaGiroMin / qtdGiros) : 0;
 
+    // Taxa horária bruta no alcance selecionado (mesma regra de Performance Geral: tempo corrido dos períodos sem descontar paralisações)
+    const agoraMsSel = Date.now();
+    let totalMinSel = 0;
+    periodosSel.forEach(p => {
+      if (p.inicio && p.fim) {
+        const iniMs = new Date(p.inicio).getTime();
+        const fimPrevMs = new Date(p.fim).getTime();
+        if (!isNaN(iniMs) && !isNaN(fimPrevMs) && fimPrevMs > iniMs) {
+          if (iniMs >= agoraMsSel) return;
+          const d = Math.round((Math.min(fimPrevMs, agoraMsSel) - iniMs) / 60000);
+          if (d > 0) totalMinSel += d;
+        }
+      } else {
+        totalMinSel += 360;
+      }
+    });
+    const horasBrutasSel = Math.max(1, totalMinSel / 60);
+    const mediaTonHoraBruta = totalTonSel / horasBrutasSel;
+    const mediaViagHoraBruta = totalViagensSel / horasBrutasSel;
+
     consMediaMovelState.pontos = pontos;
     consMediaMovelState.meta = {
       qtdPeriodos: periodosSel.length,
@@ -11984,6 +12004,7 @@ async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
       totalParEventosSel,
       blocosComPar,
       mediaGeralProd,
+      mediaTonHoraBruta,
       picoProd,
       picoBloco,
       maxViagBloco,
@@ -11991,6 +12012,7 @@ async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
       maxCam12,
       ultCam12,
       mediaViag4,
+      mediaViagHoraBruta,
       maxViag4,
       viagensUlt6h,
       mediaGiroMin,
@@ -12034,7 +12056,7 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
           <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Produção (por hora)</span>
           <span class="cons-mm-pill">${s.producao ? 'LIGADA' : 'DESL.'}</span>
         </div>
-        <div class="cons-mm-card-val">${fmt1(meta.mediaGeralProd * 12)} t/h</div>
+        <div class="cons-mm-card-val">${fmt1(meta.mediaTonHoraBruta)} t/h</div>
         <div class="cons-mm-card-sub">Pico: ${fmt1(meta.picoProd * 12)} t/h • Total ${fmtTonDireto(meta.totalTonSel)} t</div>
       </button>
 
@@ -12052,7 +12074,7 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
           <span class="cons-mm-card-title"><span class="cons-mm-dot"></span>Viagens por Hora</span>
           <span class="cons-mm-pill">${s.viagens ? 'LIGADA' : 'DESL.'}</span>
         </div>
-        <div class="cons-mm-card-val">${fmt1(meta.mediaViag4)} viag./h</div>
+        <div class="cons-mm-card-val">${fmt1(meta.mediaViagHoraBruta)} viag./h</div>
         <div class="cons-mm-card-sub">Período 6h: ${meta.viagensUlt6h} viagens • Giro: ${meta.mediaGiroMin > 0 ? fmtDuracaoHM(Math.round(meta.mediaGiroMin)) : '—'}</div>
       </button>
 
