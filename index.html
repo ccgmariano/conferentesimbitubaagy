@@ -12223,14 +12223,15 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
       ${singleCamDot}`;
   }
 
-  // Rótulos do eixo X (espaçamento inteligente)
+  // Rótulos do eixo X (espaçamento inteligente sem sobreposição no último rótulo)
   const labelStep = Math.max(1, Math.ceil(n / 9));
+  const xLast = getX(n - 1);
   let xLabelsHtml = '';
   for (let i = 0; i < n; i++) {
     const isLast = i === n - 1;
-    const nearLast = isLast && i > 0 && ((n - 1) % labelStep) < Math.ceil(labelStep * 0.45);
-    if ((i % labelStep === 0 && !nearLast) || isLast) {
-      const x = getX(i);
+    const x = getX(i);
+    const tooCloseToLast = !isLast && (xLast - x) < 42;
+    if ((i % labelStep === 0 && !tooCloseToLast) || isLast) {
       const p = pontos[i];
       if (meta.multiDias) {
         xLabelsHtml += `
@@ -12309,7 +12310,16 @@ function onConsMediaMovelPointer(evt, scope = 'cons') {
   const svgRect = svg.getBoundingClientRect();
   if (!svgRect.width || !svgRect.height) return;
 
-  const svgX = ((pt.clientX - svgRect.left) / svgRect.width) * geom.W;
+  let svgX;
+  const ctm = svg.getScreenCTM && svg.getScreenCTM();
+  if (ctm) {
+    const svgPt = svg.createSVGPoint();
+    svgPt.x = pt.clientX;
+    svgPt.y = pt.clientY;
+    svgX = svgPt.matrixTransform(ctm.inverse()).x;
+  } else {
+    svgX = ((pt.clientX - svgRect.left) / svgRect.width) * geom.W;
+  }
   const ratio = geom.chartW > 0 ? Math.max(0, Math.min(1, (svgX - geom.padL) / geom.chartW)) : 0;
   const idx = geom.n === 1 ? 0 : Math.round(ratio * (geom.n - 1));
   const p = pontos[idx];
@@ -12361,7 +12371,15 @@ function onConsMediaMovelPointer(evt, scope = 'cons') {
   tip.style.display = 'block';
 
   const wrapRect = wrap.getBoundingClientRect();
-  const relX = ((x / geom.W) * svgRect.width) + (svgRect.left - wrapRect.left);
+  let relX;
+  if (ctm) {
+    const pScreen = svg.createSVGPoint();
+    pScreen.x = x;
+    pScreen.y = geom.padT;
+    relX = pScreen.matrixTransform(ctm).x - wrapRect.left;
+  } else {
+    relX = ((x / geom.W) * svgRect.width) + (svgRect.left - wrapRect.left);
+  }
   const tipW = tip.offsetWidth || 240;
   const tipH = tip.offsetHeight || 150;
 
