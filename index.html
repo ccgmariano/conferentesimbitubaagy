@@ -1417,6 +1417,13 @@
       background: rgba(220, 38, 38, 0.28);
       border: 1.5px solid #dc2626;
     }
+    .cons-mm-dot.bar {
+      border-radius: 2px;
+      width: 10px;
+      height: 10px;
+      background: rgba(2, 132, 199, 0.2);
+      border: 1.5px solid rgba(2, 132, 199, 0.45);
+    }
     .cons-mm-pill {
       font-size: 9px;
       font-weight: 800;
@@ -11624,6 +11631,20 @@ async function atualizarGraficoMediaMovelConsolidado() {
     });
     pesagensSel.forEach(inserirPesagemNoBloco);
 
+    const periodosFaixas = periodosCarregar
+      .map(p => {
+        const ini = parseConsDataHoraMs(p.inicio, p);
+        if (ini === null) return null;
+        let fim = parseConsDataHoraMs(p.fim, p);
+        if (fim === null || fim <= ini) fim = ini + 360 * 60000;
+        return { ini, fim };
+      })
+      .filter(Boolean);
+
+    buckets.forEach(b => {
+      b.emOperacao = b.kg > 0 || b.viagens > 0 || periodosFaixas.some(pf => pf.ini < b.endMs && pf.fim > b.startMs);
+    });
+
     const pontos = [];
     for (let i = 0; i < buckets.length; i++) {
       const b = buckets[i];
@@ -11631,10 +11652,17 @@ async function atualizarGraficoMediaMovelConsolidado() {
 
       let somaKg4 = 0;
       let viagens4 = 0;
-      const wStart4 = Math.max(0, i - 3);
-      for (let j = wStart4; j <= i; j++) {
-        somaKg4 += buckets[j].kg;
-        viagens4 += buckets[j].viagens;
+      let blocosJanela = 0;
+      let winStartIdx = i;
+      if (b.emOperacao) {
+        const wStart4 = Math.max(0, i - 3);
+        for (let j = i; j >= wStart4; j--) {
+          if (!buckets[j].emOperacao) break;
+          somaKg4 += buckets[j].kg;
+          viagens4 += buckets[j].viagens;
+          blocosJanela += 1;
+          winStartIdx = j;
+        }
       }
 
       const placas12 = new Set();
@@ -11644,7 +11672,7 @@ async function atualizarGraficoMediaMovelConsolidado() {
       }
 
       const somaTon4 = somaKg4 / 1000;
-      const mediaTon4x15 = somaTon4 / 4;
+      const mediaTon4x15 = blocosJanela > 0 ? (somaTon4 / blocosJanela) : 0;
 
       const parsBloco = [];
       paralisacoesSel.forEach(par => {
@@ -11667,7 +11695,7 @@ async function atualizarGraficoMediaMovelConsolidado() {
         }
       });
 
-      const winIniMs = b.endMs - 4 * BLOCK_MS;
+      const winIniMs = blocosJanela > 0 ? buckets[winStartIdx].startMs : (b.endMs - 4 * BLOCK_MS);
       const winIni12Ms = b.endMs - 12 * BLOCK_MS;
       pontos.push({
         startMs: b.startMs,
@@ -11678,6 +11706,7 @@ async function atualizarGraficoMediaMovelConsolidado() {
         dataFull: fmtBlocoDataCompleta(b.startMs),
         janelaTxt: `${fmtBlocoHHMM(winIniMs)} – ${fmtBlocoHHMM(b.endMs)}`,
         janelaCamTxt: `${fmtBlocoHHMM(winIni12Ms)} – ${fmtBlocoHHMM(b.endMs)}`,
+        blocosJanela: blocosJanela || 4,
         tonBloco: b.kg / 1000,
         viagensBloco: b.viagens,
         caminhoesBloco: b.placas.size,
@@ -11699,6 +11728,7 @@ async function atualizarGraficoMediaMovelConsolidado() {
       ? pontos.reduce((s, p) => s + p.mediaTon4x15, 0) / pontos.length
       : 0;
     const picoProd = pontos.reduce((m, p) => Math.max(m, p.mediaTon4x15), 0);
+    const picoBloco = pontos.reduce((m, p) => Math.max(m, p.tonBloco), 0);
     const mediaCam12 = pontos.length > 0
       ? pontos.reduce((s, p) => s + p.caminhoes12x15, 0) / pontos.length
       : 0;
@@ -11719,6 +11749,7 @@ async function atualizarGraficoMediaMovelConsolidado() {
       blocosComPar,
       mediaGeralProd,
       picoProd,
+      picoBloco,
       mediaCam12,
       maxCam12,
       mediaViag4,
@@ -11730,7 +11761,7 @@ async function atualizarGraficoMediaMovelConsolidado() {
       const alcanceTxt = consMediaMovelState.alcance === 'all'
         ? `Operação toda (${periodosSel.length} período${periodosSel.length === 1 ? '' : 's'})`
         : `Último(s) ${periodosSel.length} de ${periodosOp.length} período(s)`;
-      sub.textContent = `${alcanceTxt} • ${pontos.length} bloco(s) contínuos de 15 min • Soma dos últimos 4 blocos ÷ 4`;
+      sub.textContent = `${alcanceTxt} • ${pontos.length} bloco(s) contínuos de 15 min • Média móvel 4×15m (expansiva 1→4 na retomada)`;
     }
 
     renderizarGraficoMediaMovelDOM();
@@ -11809,7 +11840,7 @@ function renderizarGraficoMediaMovelDOM() {
   const chartH = H - padT - padB;
   const n = pontos.length;
 
-  const maxTonRaw = Math.max(4, meta.picoProd, meta.mediaGeralProd * 1.15);
+  const maxTonRaw = Math.max(4, meta.picoProd, meta.picoBloco || 0, meta.mediaGeralProd * 1.15);
   const maxTon = maxTonRaw * 1.15;
 
   let maxSecRaw = 0;
@@ -11874,6 +11905,23 @@ function renderizarGraficoMediaMovelDOM() {
       parBandsHtml += `
         <rect x="${x1.toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="${chartH}" fill="rgba(220, 38, 38, 0.14)" />
         <rect x="${x1.toFixed(1)}" y="${padT}" width="${bw.toFixed(1)}" height="3.5" fill="#dc2626" opacity="0.85" />`;
+    }
+  }
+
+  // Fundo translúcido: Barras de Produção Bruta (por bloco de 15 min)
+  let prodBarsSvgHtml = '';
+  if (s.producao) {
+    const stepX = n > 1 ? (chartW / (n - 1)) : Math.min(48, chartW / 3);
+    const barW = Math.max(2, Math.min(24, stepX * 0.72));
+    const baseY = padT + chartH;
+    for (let i = 0; i < n; i++) {
+      const tonB = pontos[i].tonBloco;
+      if (tonB <= 0) continue;
+      const yTop = getYProd(tonB);
+      const hBar = Math.max(1.5, baseY - yTop);
+      const cx = getX(i);
+      const bx = Math.max(padL, Math.min(W - padR - barW, cx - barW / 2));
+      prodBarsSvgHtml += `<rect x="${bx.toFixed(1)}" y="${yTop.toFixed(1)}" width="${barW.toFixed(1)}" height="${hBar.toFixed(1)}" rx="1.5" fill="rgba(2, 132, 199, 0.16)" stroke="rgba(2, 132, 199, 0.28)" stroke-width="0.6" />`;
     }
   }
 
@@ -11947,6 +11995,7 @@ function renderizarGraficoMediaMovelDOM() {
   const legendItems = [];
   if (s.producao) {
     legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot" style="--mm-color:#0284c7;"></span>Produção Média 4×15m (eixo esq.)</span>`);
+    legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-dot bar"></span>Produção Bruta 15m (barras)</span>`);
     legendItems.push(`<span class="cons-mm-leg-item"><span class="cons-mm-leg-dash"></span>Média Geral (${fmt1(meta.mediaGeralProd)} t/15m)</span>`);
   }
   if (s.caminhoes) {
@@ -11972,6 +12021,7 @@ function renderizarGraficoMediaMovelDOM() {
         ${gridHtml}
         ${dayDividersHtml}
         ${parBandsHtml}
+        ${prodBarsSvgHtml}
         ${prodSvgHtml}
         ${viagSvgHtml}
         ${camSvgHtml}
@@ -12053,16 +12103,17 @@ function onConsMediaMovelPointer(evt) {
       </div>`
     : '';
 
+  const jWin = p.blocosJanela || 4;
   tip.innerHTML = `
     <div class="cons-mm-tt-head">
       ${esc(p.dataFull)} • ${esc(p.hhmm)} – ${esc(p.hhmmFim)}
-      <div class="cons-mm-tt-win">Janela móvel 4×15m: ${esc(p.janelaTxt)}</div>
+      <div class="cons-mm-tt-win">Janela móvel ${jWin}×15m${jWin < 4 ? ' (retomada)' : ''}: ${esc(p.janelaTxt)}</div>
     </div>
     <div class="cons-mm-tt-row ${s.producao ? '' : 'dim'}">
-      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot" style="--mm-color:#38bdf8;"></span>Média 4×15m</span>
+      <span class="cons-mm-tt-lbl"><span class="cons-mm-dot" style="--mm-color:#38bdf8;"></span>Média ${jWin}×15m</span>
       <span class="cons-mm-tt-val">${fmtTonDireto(p.mediaTon4x15)} t/15m</span>
     </div>
-    <div class="cons-mm-tt-sub">Bloco: ${fmtTonDireto(p.tonBloco)} t • Soma 4×15m: ${fmtTonDireto(p.somaTon4x15)} t</div>
+    <div class="cons-mm-tt-sub">Bloco 15m: ${fmtTonDireto(p.tonBloco)} t • Soma ${jWin}×15m: ${fmtTonDireto(p.somaTon4x15)} t</div>
     <div class="cons-mm-tt-row ${s.caminhoes ? '' : 'dim'}">
       <span class="cons-mm-tt-lbl"><span class="cons-mm-dot" style="--mm-color:#4ade80;"></span>Caminhões Únicos (3h / 12×15m)</span>
       <span class="cons-mm-tt-val">${p.caminhoes12x15}</span>
