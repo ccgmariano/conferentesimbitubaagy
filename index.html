@@ -1717,9 +1717,11 @@
       color: #15803d;
       border: 1px solid #bbf7d0;
       font-variant-numeric: tabular-nums;
-      padding: 2px 8px;
+      padding: 3px 12px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 22px;
+      line-height: 1.15;
+      white-space: nowrap;
       font-weight: 800;
     }
 
@@ -5532,7 +5534,7 @@ function renderOperacoes() {
           const prod = (p.total_kg !== undefined || p.total_viagens !== undefined)
             ? { kg: Number(p.total_kg) || 0, viagens: Number(p.total_viagens) || 0 }
             : (prodMem || { kg: 0, viagens: 0 });
-          const prodTxt = `${fmtTon(prod.kg)} t${prod.viagens > 0 ? ` • ${prod.viagens} vg` : ''}`;
+          const prodTxt = `${fmtTon(prod.kg)} t`;
           const statusBadge = corrente
             ? '<span class="badge badge-blue">CORRENTE</span>'
             : (encerrado
