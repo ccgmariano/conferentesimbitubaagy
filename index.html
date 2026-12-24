@@ -11945,6 +11945,28 @@ async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
     const maxViag4 = pontos.reduce((m, p) => Math.max(m, p.viagens4x15), 0);
     const viagensUlt6h = pontos.slice(-72).reduce((s, p) => s + p.viagensBloco, 0);
 
+    // Tempo médio de giro da mesma placa (ciclos entre 5 min e 6h para ignorar duplicatas e intervalos entre dias)
+    const tsPorPlaca = new Map();
+    pesagensSel.forEach(p => {
+      if (!p.placa) return;
+      if (!tsPorPlaca.has(p.placa)) tsPorPlaca.set(p.placa, []);
+      tsPorPlaca.get(p.placa).push(p.ts);
+    });
+    let somaGiroMin = 0;
+    let qtdGiros = 0;
+    tsPorPlaca.forEach(arr => {
+      if (arr.length < 2) return;
+      arr.sort((a, b) => a - b);
+      for (let k = 1; k < arr.length; k++) {
+        const diffMin = (arr[k] - arr[k - 1]) / 60000;
+        if (diffMin >= 5 && diffMin <= 360) {
+          somaGiroMin += diffMin;
+          qtdGiros++;
+        }
+      }
+    });
+    const mediaGiroMin = qtdGiros > 0 ? (somaGiroMin / qtdGiros) : 0;
+
     consMediaMovelState.pontos = pontos;
     consMediaMovelState.meta = {
       qtdPeriodos: periodosSel.length,
@@ -11964,6 +11986,7 @@ async function atualizarGraficoMediaMovelConsolidado(scope = 'cons') {
       mediaViag4,
       maxViag4,
       viagensUlt6h,
+      mediaGiroMin,
       multiDias: pontos.length > 1 && pontos[0].dataFull !== pontos[pontos.length - 1].dataFull
     };
 
@@ -12023,7 +12046,7 @@ function renderizarGraficoMediaMovelDOM(scope = 'cons') {
           <span class="cons-mm-pill">${s.viagens ? 'LIGADA' : 'DESL.'}</span>
         </div>
         <div class="cons-mm-card-val">${fmt1(meta.mediaViag4)} viag./h</div>
-        <div class="cons-mm-card-sub">Período 6h: ${meta.viagensUlt6h} viagens</div>
+        <div class="cons-mm-card-sub">Período 6h: ${meta.viagensUlt6h} viagens • Giro: ${meta.mediaGiroMin > 0 ? fmtDuracaoHM(Math.round(meta.mediaGiroMin)) : '—'}</div>
       </button>
 
       <button type="button" class="cons-mm-card ${s.paralisacoes ? 'active' : ''}" style="--mm-color:#dc2626;--mm-bg:#fef2f2;" onclick="toggleSerieConsMediaMovel('paralisacoes','${scope}')">
