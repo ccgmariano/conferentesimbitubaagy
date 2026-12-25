@@ -3932,6 +3932,10 @@
           <label>Origem / Destino</label>
           <div class="combo-wrap" data-combo="pesOrigemDestino"></div>
         </div>
+        <div class="form-group">
+          <label>Carga / Produto</label>
+          <div class="combo-wrap" data-combo="pesCarga"></div>
+        </div>
       </div>
       <div class="form-group">
         <label>Observação</label>
@@ -4134,6 +4138,10 @@
         <div class="form-group">
           <label>Nova Origem / Destino</label>
           <div class="combo-wrap" data-combo="massaOrigemDestino"></div>
+        </div>
+        <div class="form-group">
+          <label>Nova Carga / Produto</label>
+          <div class="combo-wrap" data-combo="massaCarga"></div>
         </div>
       </div>
       <div class="form-grid hidden" id="wrapMassaCargaGeral">
@@ -5209,12 +5217,14 @@ function inicializarTodosCombos() {
   initCombo({ id: 'pesDeck', tipo: 'decks', placeholder: 'Ex: LH, A...', getExtraOptions: getDecksNavio });
   initCombo({ id: 'pesEquipamento', tipo: 'equipamentos', placeholder: 'Equipamento...' });
   initCombo({ id: 'pesOrigemDestino', tipo: 'origem_destino', placeholder: 'Origem/Destino...' });
+  initCombo({ id: 'pesCarga', tipo: 'cargas', placeholder: 'Automática pelo porão...' });
 
   initCombo({ id: 'massaTerno', tipo: 'ternos', placeholder: '(manter atual)' });
   initCombo({ id: 'massaPorao', tipo: 'poroes', placeholder: '(manter atual)', getExtraOptions: getPoroesNavio });
   initCombo({ id: 'massaDeck', tipo: 'decks', placeholder: '(manter atual)', getExtraOptions: getDecksNavio });
   initCombo({ id: 'massaEquipamento', tipo: 'equipamentos', placeholder: '(manter atual)' });
   initCombo({ id: 'massaOrigemDestino', tipo: 'origem_destino', placeholder: '(manter atual)' });
+  initCombo({ id: 'massaCarga', tipo: 'cargas', placeholder: '(manter atual)' });
 
   initCombo({ id: 'perEqFuncao', tipo: 'funcoes', placeholder: 'Função...' });
 
@@ -8264,6 +8274,7 @@ function abrirModalLancarTicketCoque(ternoIdx = -1) {
   setComboVal('pesDeck', tCfg ? tCfg.deck : getComboVal('defDeck'));
   setComboVal('pesEquipamento', tCfg ? tCfg.equipamento : getComboVal('defEquipamento'));
   setComboVal('pesOrigemDestino', tCfg ? tCfg.origem_destino : getComboVal('defOrigemDestino'));
+  setComboVal('pesCarga', '');
   setComboVal('pesNota', '');
   setComboVal('pesLote', '');
   document.getElementById('pesQtde').value = '';
@@ -8299,6 +8310,7 @@ function abrirModalConferirTicket(ticketId, ternoIdx = -1) {
   setComboVal('pesDeck', tCfg ? tCfg.deck : getComboVal('defDeck'));
   setComboVal('pesEquipamento', tCfg ? tCfg.equipamento : getComboVal('defEquipamento'));
   setComboVal('pesOrigemDestino', tCfg ? tCfg.origem_destino : getComboVal('defOrigemDestino'));
+  setComboVal('pesCarga', '');
   setComboVal('pesNota', '');
   setComboVal('pesLote', '');
   document.getElementById('pesQtde').value = '';
@@ -8362,6 +8374,7 @@ function abrirModalManual() {
   setComboVal('pesDeck', primeiro ? primeiro.deck : getComboVal('defDeck'));
   setComboVal('pesEquipamento', primeiro ? primeiro.equipamento : getComboVal('defEquipamento'));
   setComboVal('pesOrigemDestino', primeiro ? primeiro.origem_destino : getComboVal('defOrigemDestino'));
+  setComboVal('pesCarga', '');
   setComboVal('pesNota', '');
   setComboVal('pesLote', '');
   document.getElementById('pesQtde').value = '';
@@ -8404,12 +8417,14 @@ function abrirModalEditarConferida(pesId) {
   setComboVal('pesDeck', p.deck || '');
   setComboVal('pesEquipamento', p.equipamento || '');
   setComboVal('pesOrigemDestino', p.origem_destino || '');
+  setComboVal('pesCarga', p.carga || obterProdutoPorPorao(p.porao || ''));
   setComboVal('pesNota', p.nota || '');
   setComboVal('pesLote', p.lote || '');
   document.getElementById('pesQtde').value = p.qtde ? Number(p.qtde) : '';
   document.getElementById('pesGrabadas').value = p.grabadas ? Number(p.grabadas) : '';
   document.getElementById('pesPesoGrabada').value = p.peso_grabada_t ? Number(p.peso_grabada_t) : '';
   document.getElementById('pesObs').value = p.observacao || '';
+  atualizarRotulosPesosModal();
   aplicarModoModalPesagem(modEdit);
   if (modEdit === 'coque') recalcularPesoCoqueModal();
   renderTrocaRapidaTernoModal(p);
@@ -8506,6 +8521,7 @@ document.getElementById('formPesagem').addEventListener('submit', async (e) => {
   const deck = await ensureComboSaved('pesDeck');
   const equipamento = await ensureComboSaved('pesEquipamento');
   const origem_destino = await ensureComboSaved('pesOrigemDestino');
+  const cargaManual = await ensureComboSaved('pesCarga');
   if (!terno || !porao) { toast('Informe Terno e Porão.', 'error'); return; }
 
   const mod = modalPesagemModoAtual || getModalidadePeriodo(operacaoAtiva, periodoAtivo, statePesagensPeriodo);
@@ -8549,7 +8565,7 @@ document.getElementById('formPesagem').addEventListener('submit', async (e) => {
     ticket,
     placa: (document.getElementById('pesPlaca').value.trim().toUpperCase() || (isCoque ? 'ESTEIRA' : '')),
     empresa: operacaoAtiva.empresa || '',
-    carga: obterProdutoPorPorao(porao),
+    carga: cargaManual || obterProdutoPorPorao(porao),
     operacao_tipo: operacaoAtiva.tipo_operacao || '',
     data_hora: document.getElementById('pesDataHora').value.trim(),
     peso_entrada,
@@ -8813,7 +8829,7 @@ function abrirModalEdicaoMassa() {
   if (!exigirPermissaoEdicaoPeriodo()) return;
   const ids = [...document.querySelectorAll('.chk-conf:checked')].map(c => c.value);
   if (ids.length === 0) return;
-  ['massaTerno', 'massaPorao', 'massaDeck', 'massaEquipamento', 'massaOrigemDestino', 'massaNota', 'massaLote'].forEach(k => setComboVal(k, ''));
+  ['massaTerno', 'massaPorao', 'massaDeck', 'massaEquipamento', 'massaOrigemDestino', 'massaCarga', 'massaNota', 'massaLote'].forEach(k => setComboVal(k, ''));
   document.getElementById('massaPlaca').value = '';
   document.getElementById('massaQtde').value = '';
   document.getElementById('massaGrabadas').value = '';
@@ -8948,6 +8964,7 @@ document.getElementById('formEdicaoMassa').addEventListener('submit', async (e) 
   const deck = await ensureComboSaved('massaDeck');
   const equip = await ensureComboSaved('massaEquipamento');
   const orig = await ensureComboSaved('massaOrigemDestino');
+  const carga = await ensureComboSaved('massaCarga');
   const nota = await ensureComboSaved('massaNota');
   const lote = await ensureComboSaved('massaLote');
   const qtdeRaw = document.getElementById('massaQtde').value.trim();
@@ -8957,6 +8974,7 @@ document.getElementById('formEdicaoMassa').addEventListener('submit', async (e) 
   if (placa) updates.placa = placa;
   if (terno) updates.terno = terno;
   if (porao) { updates.porao = porao; updates.carga = obterProdutoPorPorao(porao); }
+  if (carga) updates.carga = carga;
   if (deck) updates.deck = deck;
   if (equip) updates.equipamento = equip;
   if (orig) updates.origem_destino = orig;
