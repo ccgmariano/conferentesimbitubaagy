@@ -2367,6 +2367,29 @@
 
     .op-mobile-actions { display: none; }
 
+    /* ================= AJUSTES DESKTOP (EXCLUSIVO >= 769px) ================= */
+    @media (min-width: 769px) {
+      .conf-sub-tabs {
+        justify-content: center;
+      }
+      .conf-sub-actions {
+        margin-left: 0 !important;
+        justify-content: center;
+      }
+      #boxPoseidonGranel .card-header {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      #boxPoseidonGranel .card-header > .flex-gap {
+        justify-content: center;
+      }
+      #poseidonStatusBox {
+        text-align: center;
+      }
+    }
+
     /* ================= OTIMIZAÇÃO MOBILE (EXCLUSIVA CELULAR <= 768px) ================= */
     @media (max-width: 768px) {
       .op-toolbar-card {
