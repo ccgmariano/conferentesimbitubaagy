@@ -3853,8 +3853,8 @@
       <input type="hidden" id="pesExtTicketDocId" value="" />
       <div class="form-grid">
         <div class="form-group" id="wrapPesTicket">
-          <label>Ticket *</label>
-          <input type="text" id="pesTicket" required />
+          <label>Ticket</label>
+          <input type="text" id="pesTicket" placeholder="Opcional" />
         </div>
         <div class="form-group" id="wrapPesPlaca">
           <label>Placa *</label>
@@ -3867,11 +3867,11 @@
       </div>
       <div class="form-grid" id="wrapPesosPadrao">
         <div class="form-group">
-          <label>Peso Entrada (kg)</label>
+          <label id="lblPesEntrada">Peso Entrada (kg)</label>
           <input type="number" step="1" id="pesEntrada" placeholder="Ex: 39210" oninput="recalcularLiquidoModal()" />
         </div>
         <div class="form-group">
-          <label>Peso Saída (kg)</label>
+          <label id="lblPesSaida">Peso Saída (kg)</label>
           <input type="number" step="1" id="pesSaida" placeholder="Ex: 10590" oninput="recalcularLiquidoModal()" />
         </div>
         <div class="form-group">
@@ -3938,8 +3938,8 @@
         <input type="text" id="pesObs" placeholder="Opcional" />
       </div>
       <div class="modal-footer" style="justify-content:flex-end;">
-        <button type="button" class="btn btn-outline" onclick="fecharModal('modalPesagem')">Cancelar</button>
-        <button type="submit" class="btn btn-success">Confirmar Pesagem</button>
+        <button type="button" class="btn btn-outline" onclick="fecharModal('modalPesagem')">Fechar</button>
+        <button type="submit" id="btnConfirmarPesagem" class="btn btn-success">Confirmar Pesagem</button>
       </div>
     </form>
   </div>
@@ -8311,12 +8311,39 @@ function abrirModalConferirTicket(ticketId, ternoIdx = -1) {
   abrirModal('modalPesagem');
 }
 
+let manualSessaoCount = 0;
+
+function agoraLocalIsoMin() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function atualizarRotulosPesosModal() {
+  const lblEnt = document.getElementById('lblPesEntrada');
+  const lblSai = document.getElementById('lblPesSaida');
+  const tipo = String(operacaoAtiva && operacaoAtiva.tipo_operacao || '').toLowerCase();
+  if (lblEnt && lblSai) {
+    if (tipo === 'carga') {
+      lblEnt.textContent = 'Peso Entrada / Tara (kg)';
+      lblSai.textContent = 'Peso Saída / Bruto (kg)';
+    } else if (tipo === 'descarga') {
+      lblEnt.textContent = 'Peso Entrada / Bruto (kg)';
+      lblSai.textContent = 'Peso Saída / Tara (kg)';
+    } else {
+      lblEnt.textContent = 'Peso Entrada (kg)';
+      lblSai.textContent = 'Peso Saída (kg)';
+    }
+  }
+}
+
 function abrirModalManual() {
   if (!exigirPermissaoEdicaoPeriodo()) return;
   if (getModalidadeOp(operacaoAtiva) === 'coque') {
     abrirModalLancarTicketCoque(-1);
     return;
   }
+  manualSessaoCount = 0;
   const ternosCfg = getTernosConfigAtivo();
   const primeiro = ternosCfg[0] || null;
   document.getElementById('modalPesagemTitulo').textContent = 'Lançamento Manual de Pesagem';
@@ -8326,7 +8353,7 @@ function abrirModalManual() {
   document.getElementById('pesTicket').value = '';
   document.getElementById('pesTicket').disabled = false;
   document.getElementById('pesPlaca').value = '';
-  document.getElementById('pesDataHora').value = fmtDataHoraBR(new Date().toISOString().slice(0, 16));
+  document.getElementById('pesDataHora').value = fmtDataHoraBR(agoraLocalIsoMin());
   document.getElementById('pesEntrada').value = '';
   document.getElementById('pesSaida').value = '';
   document.getElementById('pesLiquido').value = '';
@@ -8342,9 +8369,14 @@ function abrirModalManual() {
   document.getElementById('pesPesoGrabada').value = '';
   document.getElementById('pesPesoLancamento').value = '';
   document.getElementById('pesObs').value = '';
+  atualizarRotulosPesosModal();
   renderTrocaRapidaTernoModal(null);
   aplicarModoModalPesagem();
   abrirModal('modalPesagem');
+  setTimeout(() => {
+    const inpTk = document.getElementById('pesTicket');
+    if (inpTk) inpTk.focus();
+  }, 60);
 }
 
 function abrirModalEditarConferida(pesId) {
@@ -8491,6 +8523,13 @@ document.getElementById('formPesagem').addEventListener('submit', async (e) => {
   let peso_entrada = Number(document.getElementById('pesEntrada').value) || 0;
   let peso_saida = Number(document.getElementById('pesSaida').value) || 0;
   let peso_liquido = Number(document.getElementById('pesLiquido').value) || 0;
+  if (!isCoque) {
+    if (peso_entrada > 0 && peso_saida > 0 && peso_liquido <= 0) {
+      peso_liquido = Math.abs(Math.round(peso_entrada - peso_saida));
+    } else {
+      peso_liquido = Math.abs(Math.round(peso_liquido));
+    }
+  }
 
   if (isCoque) {
     grabadas = Math.max(0, parseInt(document.getElementById('pesGrabadas').value, 10) || 0);
@@ -8530,6 +8569,7 @@ document.getElementById('formPesagem').addEventListener('submit', async (e) => {
       payload.atualizado_por = currentUser ? currentUser.email : '';
       await db.collection(COL.PESAGENS).doc(editId).update(payload);
       toast('Pesagem atualizada!', 'success');
+      fecharModal('modalPesagem');
     } else {
       payload.conferido_por = currentUser ? currentUser.email : '';
       payload.criado_em = new Date().toISOString();
@@ -8544,11 +8584,59 @@ document.getElementById('formPesagem').addEventListener('submit', async (e) => {
           conferido_por: currentUser ? currentUser.email : ''
         }).catch(() => {});
       }
-      toast(ticket ? `Ticket #${ticket} conferido!` : 'Pesagem lançada!', 'success');
+
+      // Modo contínuo no Lançamento Manual: mantém o modal aberto e volta o cursor para o Ticket
+      if (payload.origem_registro === 'manual' && !isCoque) {
+        manualSessaoCount += 1;
+        document.getElementById('modalPesagemTitulo').textContent =
+          `Lançamento Manual de Pesagem (${manualSessaoCount} salvo${manualSessaoCount > 1 ? 's' : ''})`;
+        document.getElementById('pesTicket').value = '';
+        document.getElementById('pesPlaca').value = '';
+        document.getElementById('pesEntrada').value = '';
+        document.getElementById('pesSaida').value = '';
+        document.getElementById('pesLiquido').value = '';
+        document.getElementById('pesObs').value = '';
+        document.getElementById('pesQtde').value = '';
+        document.getElementById('pesDataHora').value = fmtDataHoraBR(agoraLocalIsoMin());
+        toast(ticket ? `Ticket #${ticket} lançado! (${manualSessaoCount}º seguido)` : `Pesagem lançada! (${manualSessaoCount}ª seguida)`, 'success');
+        setTimeout(() => {
+          const inpTk = document.getElementById('pesTicket');
+          if (inpTk) inpTk.focus();
+        }, 40);
+      } else {
+        toast(ticket ? `Ticket #${ticket} conferido!` : 'Pesagem lançada!', 'success');
+        fecharModal('modalPesagem');
+      }
     }
-    fecharModal('modalPesagem');
   } catch (err) {
     toast('Erro ao salvar pesagem: ' + err.message, 'error');
+  }
+});
+
+// Navegação rápida por teclado (Tab) no modo Lançamento Manual: Ticket -> Placa -> Entrada -> Saída -> Confirmar
+document.getElementById('formPesagem').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    fecharModal('modalPesagem');
+    return;
+  }
+  if (e.key !== 'Tab') return;
+  const isManualNovo = document.getElementById('pesOrigemRegistro').value === 'manual'
+    && !document.getElementById('pesEditId').value
+    && modalPesagemModoAtual !== 'coque';
+  if (!isManualNovo) return;
+
+  const ordemIds = ['pesTicket', 'pesPlaca', 'pesEntrada', 'pesSaida', 'btnConfirmarPesagem'];
+  const idx = ordemIds.indexOf(document.activeElement && document.activeElement.id);
+  if (idx === -1) return;
+
+  e.preventDefault();
+  const nextIdx = e.shiftKey
+    ? (idx - 1 + ordemIds.length) % ordemIds.length
+    : (idx + 1) % ordemIds.length;
+  const nextEl = document.getElementById(ordemIds[nextIdx]);
+  if (nextEl) {
+    nextEl.focus();
+    if (nextEl.select && nextEl.tagName === 'INPUT') nextEl.select();
   }
 });
 
