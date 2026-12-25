@@ -3412,7 +3412,6 @@
             <h2>Cadastros Operacionais</h2>
             <div class="subtitle">Todas as opções cadastradas diretamente nos formulários também ficam organizadas aqui (sem duplicidade).</div>
           </div>
-          <button class="btn btn-outline" onclick="popularCadastrosIniciais()">✨ Carregar Padrões Básicos (Imbituba)</button>
         </div>
       </div>
 
@@ -10250,31 +10249,6 @@ async function excluirCadastro(id) {
   if (cadEditId === id) cadEditId = null;
   await db.collection(COL.CADASTROS).doc(id).delete();
   toast('Registro excluído.', 'success');
-}
-
-async function popularCadastrosIniciais() {
-  if (!confirm('Inserir listas padrão (Ternos, Porões, Funções, Decks, Equipamentos, Locais e Motivos)?')) return;
-  const sementes = [
-    { tipo: 'ternos', nome: '1' }, { tipo: 'ternos', nome: '2' }, { tipo: 'ternos', nome: '3' }, { tipo: 'ternos', nome: '4' },
-    { tipo: 'poroes', nome: '1' }, { tipo: 'poroes', nome: '2' }, { tipo: 'poroes', nome: '3' }, { tipo: 'poroes', nome: '4' }, { tipo: 'poroes', nome: '5' },
-    { tipo: 'funcoes', nome: 'CHEFE' }, { tipo: 'funcoes', nome: 'BALANÇA' }, { tipo: 'funcoes', nome: 'CONFERENTE DE CAIS' },
-    { tipo: 'decks', nome: 'LH' }, { tipo: 'decks', nome: 'A' }, { tipo: 'decks', nome: 'B' }, { tipo: 'decks', nome: 'C' }, { tipo: 'decks', nome: 'HC' },
-    { tipo: 'equipamentos', nome: 'LIEBHERR 03' }, { tipo: 'equipamentos', nome: 'LIEBHERR 04' }, { tipo: 'equipamentos', nome: 'GOTTWALD 4406' },
-    { tipo: 'origem_destino', nome: 'TERFER' }, { tipo: 'origem_destino', nome: 'MIRIM' }, { tipo: 'origem_destino', nome: 'TRANZAPE' }, { tipo: 'origem_destino', nome: 'DIRETO' },
-    { tipo: 'motivos_paralisacao', nome: 'CHUVA' }, { tipo: 'motivos_paralisacao', nome: 'DDS - DIÁLOGO DIÁRIO DE SEGURANÇA' },
-    { tipo: 'motivos_paralisacao', nome: 'RECHEGO COM PC' }, { tipo: 'motivos_paralisacao', nome: 'FALTA DE CAMINHÃO' }
-  ];
-  const batch = db.batch();
-  let inseridos = 0;
-  sementes.forEach(s => {
-    const jaExiste = (stateCadastros[s.tipo] || []).some(x => normalizarChave(x.nome) === s.nome);
-    if (!jaExiste) {
-      batch.set(db.collection(COL.CADASTROS).doc(), { tipo: s.tipo, nome: s.nome, ativo: true, criado_em: new Date().toISOString() });
-      inseridos++;
-    }
-  });
-  if (inseridos > 0) { await batch.commit(); toast(`${inseridos} itens carregados!`, 'success'); }
-  else { toast('Padrões já cadastrados.', 'info'); }
 }
 
 // ============================================================================
