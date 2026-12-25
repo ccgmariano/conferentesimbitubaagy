@@ -1819,26 +1819,45 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
       margin-top: 8px;
       padding-top: 8px;
       border-top: 1px solid var(--border-light);
+      min-width: 0;
     }
     .op-tags-group {
       display: flex;
       align-items: center;
-      gap: 5px;
-      flex-wrap: wrap;
+      gap: 4px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
     .op-cargo-right {
-      font-size: 13px;
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      min-width: 0;
+      flex: 1 1 auto;
+      font-size: clamp(10.5px, 2.8vw, 13px);
       font-weight: 800;
       color: var(--dark);
       text-align: right;
       margin-left: auto;
       text-transform: uppercase;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .op-cargo-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .op-cargo-qty {
+      flex-shrink: 0;
+      white-space: nowrap;
+      text-transform: none;
     }
     .op-plan-progress {
       margin-bottom: 12px;
@@ -2505,13 +2524,27 @@
         justify-content: space-between !important;
         gap: 6px !important;
       }
+      .op-tags-group {
+        gap: 3px !important;
+      }
+      .op-tags-group .badge {
+        padding: 2px 6px !important;
+        font-size: 9.5px !important;
+      }
       .op-turno-title-wrap {
         min-width: 0;
         flex: 1 1 auto;
+        flex-wrap: nowrap !important;
         gap: 4px !important;
       }
+      .op-turno-title-wrap .badge {
+        font-size: 9.5px !important;
+        padding: 2px 6px !important;
+        flex-shrink: 0;
+      }
       .op-turno-label {
-        font-size: 12px !important;
+        font-size: 11.5px !important;
+        white-space: nowrap;
       }
       .op-turno-actions {
         gap: 6px !important;
@@ -5849,7 +5882,7 @@ function renderOperacoes() {
                 <span class="badge ${op.tipo_operacao === 'carga' ? 'badge-blue' : 'badge-amber'}">${esc((op.tipo_operacao || '').toUpperCase())}</span>
                 <span class="badge ${isAtiva ? 'badge-green' : 'badge-gray'}">${isAtiva ? 'ATIVA' : 'ENCERRADA'}</span>
               </div>
-              <div class="op-cargo-right">${esc(op.produto)}${totalPlanoT > 0 ? `: <span style="text-transform:none;">${fmtTonClean(totalPlanoT)} t</span>` : ''}</div>
+              <div class="op-cargo-right" title="${esc(op.produto)}${totalPlanoT > 0 ? `: ${fmtTonClean(totalPlanoT)} t` : ''}"><span class="op-cargo-name">${esc(op.produto)}</span>${totalPlanoT > 0 ? `<span class="op-cargo-qty">: ${fmtTonClean(totalPlanoT)} t</span>` : ''}</div>
             </div>
           </div>
 
