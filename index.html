@@ -2365,8 +2365,44 @@
 
     @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
+    .op-mobile-actions { display: none; }
+
     /* ================= OTIMIZAÇÃO MOBILE (EXCLUSIVA CELULAR <= 768px) ================= */
     @media (max-width: 768px) {
+      .op-toolbar-card {
+        padding: 10px !important;
+      }
+      .op-head-text {
+        display: none !important;
+      }
+      .op-controls-wrap {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .op-mobile-actions {
+        display: flex !important;
+        flex-direction: column;
+        gap: 8px;
+        width: 100%;
+      }
+      .op-btn-full {
+        width: 100% !important;
+        justify-content: center !important;
+        min-height: 42px !important;
+        font-size: 14px !important;
+      }
+      .op-btn-nova-desktop {
+        display: none !important;
+      }
+      .op-filters-row {
+        display: none !important;
+        padding-top: 2px;
+      }
+      .op-filters-row.mobile-open {
+        display: flex !important;
+      }
       html, body {
         overflow-x: hidden;
         -webkit-tap-highlight-color: transparent;
@@ -2912,20 +2948,26 @@
 
     <!-- ==================== VIEW 1: OPERAÇÕES & PERÍODOS ==================== -->
     <section id="secOperacoes">
-      <div class="card">
+      <div class="card op-toolbar-card">
         <div class="section-head" style="margin-bottom:0;">
-          <div>
+          <div class="op-head-text">
             <h2>Operações Portuárias</h2>
             <div class="subtitle">Abra o período corrente ou clique em qualquer período anterior para consultar e corrigir lançamentos.</div>
           </div>
-          <div class="flex-gap">
-            <input type="text" id="filtroOpBusca" placeholder="Filtrar navio, empresa ou produto..." style="width:230px;" oninput="renderOperacoes()" />
-            <select id="filtroOpStatus" style="width:140px;" onchange="renderOperacoes()">
-              <option value="ativa">Ativas</option>
-              <option value="todas">Todas</option>
-              <option value="encerrada">Encerradas</option>
-            </select>
-            <button class="btn btn-dark" onclick="abrirModalOperacao()">+ Nova Operação</button>
+          <div class="op-controls-wrap">
+            <div class="op-mobile-actions">
+              <button type="button" class="btn btn-dark op-btn-full" onclick="abrirModalOperacao()">+ Nova Operação</button>
+              <button type="button" id="btnToggleBuscaOpMobile" class="btn btn-outline op-btn-full" onclick="toggleBuscaOperacoesMobile()">🔍 Buscar</button>
+            </div>
+            <div class="flex-gap op-filters-row" id="opFiltersRow">
+              <input type="text" id="filtroOpBusca" placeholder="Filtrar navio, empresa ou produto..." style="width:230px;" oninput="renderOperacoes()" />
+              <select id="filtroOpStatus" style="width:140px;" onchange="renderOperacoes()">
+                <option value="ativa">Ativas</option>
+                <option value="todas">Todas</option>
+                <option value="encerrada">Encerradas</option>
+              </select>
+              <button class="btn btn-dark op-btn-nova-desktop" onclick="abrirModalOperacao()">+ Nova Operação</button>
+            </div>
           </div>
         </div>
       </div>
@@ -5803,6 +5845,18 @@ function isPeriodoFuturo(periodo) {
   const dIni = new Date(periodo.inicio);
   if (isNaN(dIni.getTime())) return false;
   return new Date() < dIni;
+}
+
+function toggleBuscaOperacoesMobile() {
+  const row = document.getElementById('opFiltersRow');
+  const btn = document.getElementById('btnToggleBuscaOpMobile');
+  if (!row) return;
+  const aberto = row.classList.toggle('mobile-open');
+  if (btn) btn.textContent = aberto ? '▲ Ocultar busca' : '🔍 Buscar';
+  if (aberto) {
+    const inp = document.getElementById('filtroOpBusca');
+    if (inp) setTimeout(() => inp.focus(), 60);
+  }
 }
 
 function renderOperacoes() {
