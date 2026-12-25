@@ -2403,6 +2403,51 @@
       .op-filters-row.mobile-open {
         display: flex !important;
       }
+      /* Aba 2 (Conferência): cabeçalho centralizado no celular + navio e carga em níveis separados */
+      .conf-header-bar {
+        flex-direction: column !important;
+        align-items: center !important;
+        text-align: center !important;
+        gap: 10px !important;
+      }
+      .conf-header-left {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .conf-header-badges,
+      .conf-header-actions {
+        justify-content: center !important;
+        width: 100%;
+      }
+      #confTituloNavio {
+        text-align: center !important;
+        line-height: 1.2;
+      }
+      .conf-navio-sep {
+        display: none !important;
+      }
+      .conf-navio-nome {
+        display: block;
+        text-align: center;
+      }
+      .conf-navio-carga {
+        display: block;
+        text-align: center;
+        font-size: 18px;
+        font-weight: 800;
+        margin-top: 2px;
+      }
+      #confSubtituloPeriodo {
+        text-align: center !important;
+        margin-top: 4px;
+      }
+      #bannerPeriodoAnterior,
+      #bannerSomenteLeituraPeriodo {
+        text-align: center !important;
+      }
       html, body {
         overflow-x: hidden;
         -webkit-tap-highlight-color: transparent;
@@ -2978,9 +3023,9 @@
     <!-- ==================== VIEW 2: CONFERÊNCIA DO PERÍODO ==================== -->
     <section id="secConferencia" class="hidden">
       <div class="card">
-        <div class="flex-between" style="margin-bottom:10px;">
-          <div>
-            <div class="flex-gap" style="margin-bottom:6px;">
+        <div class="flex-between conf-header-bar" style="margin-bottom:10px;">
+          <div class="conf-header-left">
+            <div class="flex-gap conf-header-badges" style="margin-bottom:6px;">
               <button class="btn btn-sm btn-outline no-print" onclick="navegar('operacoes')">← Operações</button>
               <span class="badge badge-blue" id="confBadgeTipo">OPERAÇÃO</span>
               <span class="badge badge-green" id="confBadgePeriodoStatus">PERÍODO CORRENTE</span>
@@ -2988,7 +3033,7 @@
             <h2 id="confTituloNavio" style="font-size:23px;">Navio —</h2>
             <div class="subtitle" id="confSubtituloPeriodo">Empresa • Produto • Período</div>
           </div>
-          <div class="flex-gap no-print">
+          <div class="flex-gap conf-header-actions no-print">
             <button class="btn btn-sm btn-outline" title="Relatório Diário deste período" onclick="abrirRelatoriosDaOperacaoAtiva('diario')">📄 Diário</button>
             <button class="btn btn-sm btn-outline" title="Tally Sheet deste período" onclick="abrirRelatoriosDaOperacaoAtiva('tally')">📋 Tally</button>
             <button class="btn btn-sm btn-outline" title="Depot deste período" onclick="abrirRelatoriosDaOperacaoAtiva('depot')">🏭 Depot</button>
@@ -6350,7 +6395,8 @@ function atualizarCabecalhoPeriodoAtivo() {
   }
   const btnEnvEnc = document.getElementById('btnEnviarEEncerrarPeriodo');
   if (btnEnvEnc) btnEnvEnc.textContent = encerrado ? '✉️ Enviar E-mails (Turno Encerrado)' : '✉️ Enviar E-mails e Encerrar Período';
-  document.getElementById('confTituloNavio').textContent = `🚢 ${operacaoAtiva.navio} — ${operacaoAtiva.produto}`;
+  document.getElementById('confTituloNavio').innerHTML =
+    `<span class="conf-navio-nome">🚢 ${esc(operacaoAtiva.navio)}</span><span class="conf-navio-sep"> — </span><span class="conf-navio-carga">${esc(operacaoAtiva.produto)}</span>`;
 
   document.getElementById('confSubtituloPeriodo').textContent = operacaoAtiva.empresa || '';
   atualizarUIModoAutomatico();
