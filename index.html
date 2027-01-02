@@ -3469,6 +3469,7 @@
             <div class="subtitle">Acompanhamento exclusivo em tempo real dos acessos, horários de pico, dispositivos e atividades dos usuários.</div>
           </div>
           <div class="flex-gap">
+            <button class="btn btn-sm btn-danger" id="btnDesconectarOutrosDisp" onclick="desconectarOutrosDispositivosAdmin()" title="Encerra sua sessão em todos os outros computadores/celulares, mantendo apenas este conectado">🚪 Desconectar Outros Dispositivos</button>
             <button class="btn btn-sm btn-accent" id="btnConsolidarTurnos" onclick="consolidarTurnosAntigosAdmin()" title="Gera o resumo consolidado em turnos antigos para zerar leituras extras no Firestore">⚡ Consolidar Turnos Antigos</button>
             <button class="btn btn-sm btn-outline" id="btnAtualizarAdmin" onclick="carregarAcessosAdmin(true)">🔄 Atualizar</button>
             <button class="btn btn-sm btn-dark" onclick="exportarCSVAcessosAdmin()">📥 Exportar CSV</button>
@@ -4657,14 +4658,80 @@ let acessosAdminCarregados = false;
 let sessaoAcessoDocId = null;
 let sessaoHeartbeatTimer = null;
 
-// Controle de logout automático por inatividade (60 min, aviso 1 min antes)
+// Controle de logout automático por inatividade (60 min por dispositivo, aviso 1 min antes)
 const INATIVIDADE_LIMITE_MS = 60 * 60 * 1000;
 const INATIVIDADE_AVISO_SEG = 60;
+const STORAGE_DEVICE_ID_KEY = 'imb_ops_device_id';
+const STORAGE_ATIVIDADE_PREFIX = 'imb_ops_ultima_atividade_';
+const STORAGE_LOGIN_EM_PREFIX = 'imb_ops_login_em_';
 let ultimaAtividadeMs = Date.now();
 let inatividadeCheckTimer = null;
 let inatividadeCountdownTimer = null;
 let inatividadeAvisoAberto = false;
 let inatividadeListenersRegistrados = false;
+let loginRecenteManual = false;
+let logoutEmAndamento = false;
+
+function getDeviceId() {
+  try {
+    let id = localStorage.getItem(STORAGE_DEVICE_ID_KEY);
+    if (!id) {
+      id = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : ('dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10));
+      localStorage.setItem(STORAGE_DEVICE_ID_KEY, id);
+    }
+    return id;
+  } catch (e) {
+    return 'dev_mem_' + (window._memDeviceId || (window._memDeviceId = Date.now().toString(36)));
+  }
+}
+
+function lerUltimaAtividadeStorage(uid) {
+  if (!uid) return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_ATIVIDADE_PREFIX + uid);
+    const val = Number(raw);
+    return (Number.isFinite(val) && val > 0) ? val : null;
+  } catch (e) { return null; }
+}
+
+function salvarUltimaAtividadeStorage(uid, tsMs) {
+  if (!uid) return;
+  try { localStorage.setItem(STORAGE_ATIVIDADE_PREFIX + uid, String(tsMs)); } catch (e) {}
+}
+
+function lerLoginEmStorage(uid) {
+  if (!uid) return null;
+  try {
+    const raw = localStorage.getItem(STORAGE_LOGIN_EM_PREFIX + uid);
+    const val = Number(raw);
+    return (Number.isFinite(val) && val > 0) ? val : null;
+  } catch (e) { return null; }
+}
+
+function salvarLoginEmStorage(uid, tsMs) {
+  if (!uid) return;
+  try { localStorage.setItem(STORAGE_LOGIN_EM_PREFIX + uid, String(tsMs)); } catch (e) {}
+}
+
+function limparSessaoLocalStorage(uid) {
+  if (!uid) return;
+  try {
+    localStorage.removeItem(STORAGE_ATIVIDADE_PREFIX + uid);
+    localStorage.removeItem(STORAGE_LOGIN_EM_PREFIX + uid);
+  } catch (e) {}
+}
+
+function sessaoFoiRevogadaRemotamente(docUsuario, uid) {
+  if (!docUsuario || !uid) return false;
+  const revEm = Number(docUsuario.sessao_revogada_em);
+  if (!Number.isFinite(revEm) || revEm <= 0) return false;
+  const exceto = String(docUsuario.sessao_revogada_exceto_device || '');
+  if (exceto && exceto === getDeviceId()) return false;
+  const loginEm = lerLoginEmStorage(uid) || 0;
+  return loginEm < revEm;
+}
 let abaCadAtual = 'navios';
 let cadEditId = null;
 
@@ -5399,6 +5466,23 @@ auth.onAuthStateChanged(async user => {
   if (pendView) pendView.classList.add('hidden');
 
   if (user) {
+    const agoraMs = Date.now();
+    if (loginRecenteManual) {
+      salvarLoginEmStorage(user.uid, agoraMs);
+      salvarUltimaAtividadeStorage(user.uid, agoraMs);
+      ultimaAtividadeMs = agoraMs;
+      loginRecenteManual = false;
+    } else {
+      const ultAtiv = lerUltimaAtividadeStorage(user.uid);
+      if (ultAtiv && (agoraMs - ultAtiv) >= INATIVIDADE_LIMITE_MS) {
+        await fazerLogout('inatividade');
+        return;
+      }
+      if (!ultAtiv) {
+        salvarUltimaAtividadeStorage(user.uid, agoraMs);
+      }
+    }
+
     // 1. Busca perfil unificado na coleção `users` (compartilhada com Descarga Bags)
     try {
       const usrSnap = await db.collection(COL.USERS).doc(user.uid).get();
@@ -5407,6 +5491,14 @@ auth.onAuthStateChanged(async user => {
       }
     } catch (err) {
       console.warn('Verificação perfil users:', err.message || err);
+    }
+
+    if (perfilUsuario && sessaoFoiRevogadaRemotamente(perfilUsuario, user.uid)) {
+      await fazerLogout('revogado_remoto');
+      return;
+    }
+    if (!lerLoginEmStorage(user.uid)) {
+      salvarLoginEmStorage(user.uid, agoraMs);
     }
 
     const admin = isAdminUser(user);
@@ -5592,8 +5684,10 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
   btn.disabled = true;
   btn.textContent = 'Autenticando...';
   try {
+    loginRecenteManual = true;
     await auth.signInWithEmailAndPassword(email, pass);
   } catch (err) {
+    loginRecenteManual = false;
     errBox.textContent = 'Falha no login: verifique e-mail e senha (' + err.code + ').';
     errBox.classList.remove('hidden');
   } finally {
@@ -5603,25 +5697,35 @@ document.getElementById('loginForm').addEventListener('submit', async (e) => {
 });
 
 async function fazerLogout(motivo = 'manual') {
-  flushSyncResumoPeriodo();
-  pararTimerAutoLancamento();
-  autoLancamentoAtivo = false;
-  pararMonitorInatividade();
-  await encerrarRegistroAcessoUsuario(motivo);
-  encerrarListenersBase();
-  if (unsubPesagens) { unsubPesagens(); unsubPesagens = null; }
-  if (unsubPesagensOp) { unsubPesagensOp(); unsubPesagensOp = null; operacaoAtivaPesagensId = null; }
-  if (unsubParalisacoes) { unsubParalisacoes(); unsubParalisacoes = null; }
-  if (unsubTicketsExternos) { unsubTicketsExternos(); unsubTicketsExternos = null; }
-  if (unsubAcessosAdmin) { unsubAcessosAdmin(); unsubAcessosAdmin = null; }
-  if (sessaoHeartbeatTimer) { clearInterval(sessaoHeartbeatTimer); sessaoHeartbeatTimer = null; }
-  await auth.signOut();
-  if (motivo === 'inatividade') {
-    const errBox = document.getElementById('loginError');
-    if (errBox) {
-      errBox.textContent = 'Sessão encerrada automaticamente após 60 minutos de inatividade.';
-      errBox.classList.remove('hidden');
+  if (logoutEmAndamento) return;
+  logoutEmAndamento = true;
+  try {
+    const uidSair = (currentUser && currentUser.uid) || (auth.currentUser && auth.currentUser.uid) || null;
+    limparSessaoLocalStorage(uidSair);
+    flushSyncResumoPeriodo();
+    pararTimerAutoLancamento();
+    autoLancamentoAtivo = false;
+    pararMonitorInatividade();
+    await encerrarRegistroAcessoUsuario(motivo);
+    encerrarListenersBase();
+    if (unsubPesagens) { unsubPesagens(); unsubPesagens = null; }
+    if (unsubPesagensOp) { unsubPesagensOp(); unsubPesagensOp = null; operacaoAtivaPesagensId = null; }
+    if (unsubParalisacoes) { unsubParalisacoes(); unsubParalisacoes = null; }
+    if (unsubTicketsExternos) { unsubTicketsExternos(); unsubTicketsExternos = null; }
+    if (unsubAcessosAdmin) { unsubAcessosAdmin(); unsubAcessosAdmin = null; }
+    if (sessaoHeartbeatTimer) { clearInterval(sessaoHeartbeatTimer); sessaoHeartbeatTimer = null; }
+    await auth.signOut();
+    if (motivo === 'inatividade' || motivo === 'revogado_remoto') {
+      const errBox = document.getElementById('loginError');
+      if (errBox) {
+        errBox.textContent = motivo === 'revogado_remoto'
+          ? 'Sessão encerrada remotamente por outro dispositivo.'
+          : 'Sessão encerrada automaticamente após 60 minutos de inatividade.';
+        errBox.classList.remove('hidden');
+      }
     }
+  } finally {
+    logoutEmAndamento = false;
   }
 }
 
@@ -5706,6 +5810,10 @@ function iniciarListenersBase() {
     if (currentUser) {
       const meuDoc = stateUsersSistema.find(u => u.uid === currentUser.uid) || null;
       if (meuDoc) {
+        if (sessaoFoiRevogadaRemotamente(meuDoc, currentUser.uid)) {
+          fazerLogout('revogado_remoto');
+          return;
+        }
         perfilUsuario = meuDoc;
         const lblNome = document.getElementById('userEmailLabel');
         if (lblNome && meuDoc.nome) lblNome.textContent = meuDoc.nome;
@@ -10733,6 +10841,7 @@ async function iniciarRegistroAcessoUsuario(user) {
         email: (user.email || '').toLowerCase(),
         ultimo_ping_em: agora,
         status: 'online',
+        device_id: getDeviceId(),
         dispositivo: amb.dispositivo,
         sistema: amb.sistema,
         navegador: amb.navegador,
@@ -10750,6 +10859,7 @@ async function iniciarRegistroAcessoUsuario(user) {
         ultimo_ping_em: agora,
         logout_em: '',
         status: 'online',
+        device_id: getDeviceId(),
         dispositivo: amb.dispositivo,
         sistema: amb.sistema,
         navegador: amb.navegador,
@@ -10807,11 +10917,14 @@ async function encerrarRegistroAcessoUsuario(motivo = 'manual') {
     sessionStorage.removeItem('imb_ops_sessao_uid');
     sessionStorage.removeItem('imb_ops_uso_120m');
     const agora = new Date().toISOString();
+    const eventoLogout = motivo === 'inatividade'
+      ? 'Logout automático (60 min inativo)'
+      : (motivo === 'revogado_remoto' ? 'Logout remoto (outro dispositivo)' : 'Logout');
     await db.collection(COL.ACESSOS).doc(idEncerrar).update({
       logout_em: agora,
       ultimo_ping_em: agora,
       status: 'encerrada',
-      ultimo_evento: motivo === 'inatividade' ? 'Logout automático (60 min inativo)' : 'Logout',
+      ultimo_evento: eventoLogout,
       uso_120m: getPayloadUsoSessao()
     });
     usoSessao120m = {};
@@ -10885,39 +10998,71 @@ async function carregarAcessosAdmin(mostrarToast = false) {
 }
 
 // ============================================================================
-// 15. LOGOUT AUTOMÁTICO POR INATIVIDADE (60 MINUTOS + AVISO 1 MIN ANTES)
+// 15. LOGOUT AUTOMÁTICO POR INATIVIDADE (60 MIN POR DISPOSITIVO + AVISO 1 MIN)
 // ============================================================================
 function marcarAtividadeUsuario() {
   if (!currentUser || inatividadeAvisoAberto) return;
   const agora = Date.now();
   if (agora - ultimaAtividadeMs > 5000) {
     ultimaAtividadeMs = agora;
+    salvarUltimaAtividadeStorage(currentUser.uid, agora);
+  }
+}
+
+function verificarInatividadeAgora() {
+  if (!currentUser || inatividadeAvisoAberto) return;
+  const stored = lerUltimaAtividadeStorage(currentUser.uid);
+  if (stored && stored > ultimaAtividadeMs) {
+    ultimaAtividadeMs = stored;
+  }
+  const inativoMs = Date.now() - ultimaAtividadeMs;
+  const limiteAvisoMs = INATIVIDADE_LIMITE_MS - (INATIVIDADE_AVISO_SEG * 1000);
+  if (inativoMs >= INATIVIDADE_LIMITE_MS) {
+    fazerLogout('inatividade');
+  } else if (inativoMs >= limiteAvisoMs) {
+    const segRest = Math.max(1, Math.ceil((INATIVIDADE_LIMITE_MS - inativoMs) / 1000));
+    abrirAvisoInatividade(segRest);
   }
 }
 
 function iniciarMonitorInatividade() {
-  ultimaAtividadeMs = Date.now();
+  const uid = currentUser ? currentUser.uid : null;
+  const stored = lerUltimaAtividadeStorage(uid);
+  ultimaAtividadeMs = stored || Date.now();
+  if (uid && !stored) {
+    salvarUltimaAtividadeStorage(uid, ultimaAtividadeMs);
+  }
   inatividadeAvisoAberto = false;
 
   if (!inatividadeListenersRegistrados) {
     ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(ev => {
       window.addEventListener(ev, marcarAtividadeUsuario, { passive: true });
     });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        verificarInatividadeAgora();
+      }
+    });
+    window.addEventListener('storage', (ev) => {
+      if (!currentUser || !ev || !ev.key) return;
+      if (ev.key === STORAGE_ATIVIDADE_PREFIX + currentUser.uid) {
+        const val = Number(ev.newValue);
+        if (Number.isFinite(val) && val > ultimaAtividadeMs) {
+          ultimaAtividadeMs = val;
+          if (inatividadeAvisoAberto) {
+            inatividadeAvisoAberto = false;
+            if (inatividadeCountdownTimer) { clearInterval(inatividadeCountdownTimer); inatividadeCountdownTimer = null; }
+            const modal = document.getElementById('modalInatividade');
+            if (modal) modal.classList.remove('open');
+          }
+        }
+      }
+    });
     inatividadeListenersRegistrados = true;
   }
 
   if (inatividadeCheckTimer) clearInterval(inatividadeCheckTimer);
-  inatividadeCheckTimer = setInterval(() => {
-    if (!currentUser || inatividadeAvisoAberto) return;
-    const inativoMs = Date.now() - ultimaAtividadeMs;
-    const limiteAvisoMs = INATIVIDADE_LIMITE_MS - (INATIVIDADE_AVISO_SEG * 1000);
-    if (inativoMs >= INATIVIDADE_LIMITE_MS) {
-      fazerLogout('inatividade');
-    } else if (inativoMs >= limiteAvisoMs) {
-      const segRest = Math.max(1, Math.ceil((INATIVIDADE_LIMITE_MS - inativoMs) / 1000));
-      abrirAvisoInatividade(segRest);
-    }
-  }, 10000);
+  inatividadeCheckTimer = setInterval(verificarInatividadeAgora, 10000);
 }
 
 function abrirAvisoInatividade(segundosIniciais = INATIVIDADE_AVISO_SEG) {
@@ -10942,6 +11087,7 @@ function abrirAvisoInatividade(segundosIniciais = INATIVIDADE_AVISO_SEG) {
 
 function continuarSessaoAtiva() {
   ultimaAtividadeMs = Date.now();
+  if (currentUser) salvarUltimaAtividadeStorage(currentUser.uid, ultimaAtividadeMs);
   inatividadeAvisoAberto = false;
   if (inatividadeCountdownTimer) { clearInterval(inatividadeCountdownTimer); inatividadeCountdownTimer = null; }
   const modal = document.getElementById('modalInatividade');
@@ -10955,6 +11101,61 @@ function pararMonitorInatividade() {
   if (inatividadeCountdownTimer) { clearInterval(inatividadeCountdownTimer); inatividadeCountdownTimer = null; }
   const modal = document.getElementById('modalInatividade');
   if (modal) modal.classList.remove('open');
+}
+
+async function desconectarOutrosDispositivosAdmin() {
+  if (!isAdminUser(currentUser)) return;
+  if (!confirm('Deseja encerrar sua sessão em todos os outros dispositivos conectados (PCs e celulares), mantendo apenas este dispositivo conectado?')) {
+    return;
+  }
+
+  const btn = document.getElementById('btnDesconectarOutrosDisp');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Desconectando...'; }
+  try {
+    const agoraMs = Date.now();
+    const agoraIso = new Date(agoraMs).toISOString();
+    const meuDeviceId = getDeviceId();
+
+    salvarLoginEmStorage(currentUser.uid, agoraMs);
+    salvarUltimaAtividadeStorage(currentUser.uid, agoraMs);
+    ultimaAtividadeMs = agoraMs;
+
+    await db.collection(COL.USERS).doc(currentUser.uid).set({
+      sessao_revogada_em: agoraMs,
+      sessao_revogada_exceto_device: meuDeviceId
+    }, { merge: true });
+
+    let encerradas = 0;
+    try {
+      const snap = await db.collection(COL.ACESSOS)
+        .where('uid', '==', currentUser.uid)
+        .where('status', '==', 'online')
+        .get();
+      const batch = db.batch();
+      snap.forEach(doc => {
+        const d = doc.data() || {};
+        if (doc.id !== sessaoAcessoDocId && d.device_id !== meuDeviceId) {
+          batch.update(doc.ref, {
+            status: 'encerrada',
+            logout_em: agoraIso,
+            ultimo_ping_em: agoraIso,
+            ultimo_evento: 'Logout remoto (outro dispositivo)'
+          });
+          encerradas += 1;
+        }
+      });
+      if (encerradas > 0) await batch.commit();
+    } catch (e) {
+      console.warn('Atualização sessões encerradas:', e.message || e);
+    }
+
+    toast('Outros dispositivos desconectados! Apenas este dispositivo permanece ativo.', 'success');
+    carregarAcessosAdmin(true);
+  } catch (err) {
+    toast('Erro ao desconectar outros dispositivos: ' + (err.message || err), 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🚪 Desconectar Outros Dispositivos'; }
+  }
 }
 
 function isSessaoOnlineAgora(reg) {
