@@ -2886,6 +2886,211 @@
       .tally-page-break { page-break-after: always; }
       .tally-page-break:last-child { page-break-after: auto; }
     }
+    /* ==================== CHAT FLUTUANTE DO PERÍODO ==================== */
+    .chat-fab {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 195;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(135deg, #0369a1 0%, #0f172a 100%);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.32);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .chat-fab:hover { transform: translateY(-2px); box-shadow: 0 14px 30px rgba(15, 23, 42, 0.4); }
+    .chat-fab.has-unread { animation: chatFabPulse 1.8s infinite; }
+    @keyframes chatFabPulse {
+      0%, 100% { box-shadow: 0 10px 26px rgba(15, 23, 42, 0.32), 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      50% { box-shadow: 0 10px 26px rgba(15, 23, 42, 0.32), 0 0 0 10px rgba(220, 38, 38, 0); }
+    }
+    .chat-fab-badge {
+      position: absolute;
+      top: -6px;
+      right: -4px;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #dc2626;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+    .chat-drawer {
+      position: fixed;
+      right: 20px;
+      bottom: 80px;
+      z-index: 196;
+      width: 370px;
+      max-width: calc(100vw - 24px);
+      height: 490px;
+      max-height: calc(100vh - 110px);
+      background: #fff;
+      border-radius: 14px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.28);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .chat-header {
+      background: linear-gradient(135deg, #0f172a 0%, #0369a1 100%);
+      color: #fff;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .chat-header-title { font-size: 14px; font-weight: 800; line-height: 1.2; }
+    .chat-header-sub { font-size: 11px; color: #bae6fd; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 245px; }
+    .chat-header-btns { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .chat-icon-btn {
+      background: rgba(255,255,255,0.14);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      width: 30px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .chat-icon-btn:hover { background: rgba(255,255,255,0.25); }
+    .chat-escalados-bar {
+      background: #f1f5f9;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 6px 12px;
+      font-size: 11px;
+      color: #475569;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex-shrink: 0;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      background: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chat-empty {
+      margin: auto;
+      text-align: center;
+      color: #64748b;
+      font-size: 12.5px;
+      padding: 20px 14px;
+      line-height: 1.5;
+    }
+    .chat-msg {
+      max-width: 85%;
+      padding: 8px 11px;
+      border-radius: 12px;
+      font-size: 13px;
+      line-height: 1.4;
+      word-break: break-word;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    }
+    .chat-msg.other {
+      align-self: flex-start;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-bottom-left-radius: 4px;
+      color: #0f172a;
+    }
+    .chat-msg.mine {
+      align-self: flex-end;
+      background: #e0f2fe;
+      border: 1px solid #bae6fd;
+      border-bottom-right-radius: 4px;
+      color: #0c4a6e;
+    }
+    .chat-msg-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 3px;
+      font-size: 10.5px;
+    }
+    .chat-msg-author { font-weight: 800; color: #0369a1; }
+    .chat-msg.mine .chat-msg-author { color: #0c4a6e; }
+    .chat-msg-admin-tag {
+      display: inline-block;
+      background: #0f172a;
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+    .chat-msg-time { color: #64748b; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .chat-msg-text { white-space: pre-wrap; }
+    .chat-footer {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 10px;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    .chat-footer input {
+      flex: 1;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 13px;
+      outline: none;
+    }
+    .chat-footer input:focus { border-color: #0284c7; box-shadow: 0 0 0 2px rgba(2,132,199,0.15); }
+    .chat-send-btn {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .chat-send-btn:hover { background: #0369a1; }
+    .chat-send-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    @media (max-width: 768px) {
+      .chat-fab { right: 14px; bottom: 16px; padding: 11px 15px; font-size: 13px; }
+      .chat-drawer {
+        left: 10px;
+        right: 10px;
+        bottom: 72px;
+        width: auto;
+        max-width: none;
+        height: 68vh;
+        max-height: 520px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -4241,6 +4446,33 @@
   </div>
 </div>
 
+<!-- ==================== CHAT FLUTUANTE DO PERÍODO ==================== -->
+<button type="button" id="btnChatPeriodoFab" class="chat-fab hidden no-print" onclick="toggleChatPeriodo()" title="Abrir chat da equipe escalada no período">
+  <span>💬 Chat</span>
+  <span id="chatPeriodoBadge" class="chat-fab-badge hidden">0</span>
+</button>
+
+<div id="chatPeriodoDrawer" class="chat-drawer hidden no-print" role="dialog" aria-label="Chat do Período">
+  <div class="chat-header">
+    <div style="min-width:0;">
+      <div class="chat-header-title">💬 Chat do Período</div>
+      <div class="chat-header-sub" id="chatPeriodoSubtitulo">—</div>
+    </div>
+    <div class="chat-header-btns">
+      <button type="button" class="chat-icon-btn" id="btnChatSom" onclick="toggleSomChatPeriodo()" title="Ativar/silenciar som de notificação">🔊</button>
+      <button type="button" class="chat-icon-btn" onclick="fecharChatPeriodo()" title="Fechar chat">✕</button>
+    </div>
+  </div>
+  <div class="chat-escalados-bar" id="chatPeriodoEscalados">👥 Escalados: —</div>
+  <div class="chat-messages" id="chatPeriodoMensagens">
+    <div class="chat-empty">Nenhuma mensagem neste período ainda.<br>Envie um aviso para a equipe escalada!</div>
+  </div>
+  <form class="chat-footer" id="chatPeriodoForm" onsubmit="enviarMensagemChatPeriodo(event)">
+    <input type="text" id="chatPeriodoInput" maxlength="500" autocomplete="off" placeholder="Digite uma mensagem..." />
+    <button type="submit" class="chat-send-btn" id="btnChatEnviar">Enviar ➤</button>
+  </form>
+</div>
+
 <!-- ==================== MODAL: AVISO DE INATIVIDADE (LOGOUT AUTOMÁTICO) ==================== -->
 <div id="modalInatividade" class="modal-backdrop">
   <div class="modal-box" style="max-width:440px;text-align:center;">
@@ -4997,6 +5229,7 @@ function navegar(tela, opts = {}) {
   }
 
   registrarAtividadeSessao(`Acessou aba: ${tela}`, tela);
+  atualizarVisibilidadeChatFlutuante();
 
   if (tela === 'cadastros') renderTelaCadastro();
   if (tela === 'admin_painel') {
@@ -5706,6 +5939,7 @@ async function fazerLogout(motivo = 'manual') {
     pararTimerAutoLancamento();
     autoLancamentoAtivo = false;
     pararMonitorInatividade();
+    fecharChatPeriodo(true);
     await encerrarRegistroAcessoUsuario(motivo);
     encerrarListenersBase();
     if (unsubPesagens) { unsubPesagens(); unsubPesagens = null; }
@@ -5777,6 +6011,7 @@ function iniciarListenersBase() {
         renderTabelaPoseidon();
         renderPainelCoqueGrabadas();
         renderDashboardIntegrado();
+        atualizarChatPeriodoUI(true);
       }
     }
     if (relOpAtual && telaAtual === 'relatorios') {
@@ -7264,6 +7499,7 @@ function abrirConferencia(operacaoId, periodoId) {
   abaConfAtual = 'poseidon';
   trocarAbaConf('poseidon', { fromPopstate: true });
   navegar('conferencia');
+  inicializarChatPeriodo(periodoAtivo);
   registrarAtividadeSessao(`Abriu conferência: ${operacaoAtiva.navio} (${periodoAtivo.turno_label || periodoAtivo.data})`, 'conferencia');
 }
 
@@ -11155,6 +11391,291 @@ async function desconectarOutrosDispositivosAdmin() {
     toast('Erro ao desconectar outros dispositivos: ' + (err.message || err), 'error');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '🚪 Desconectar Outros Dispositivos'; }
+  }
+}
+
+// ============================================================================
+// 16. CHAT FLUTUANTE DO PERÍODO (APENAS ESCALADOS + ADMINISTRADORES)
+// ============================================================================
+let chatPeriodoAberto = false;
+let chatPeriodoIdAtual = null;
+let chatUltimoNotificadoMs = {};
+let chatTituloOriginal = document.title || 'Conferentes Imbituba';
+let chatSomAtivo = (() => {
+  try { return localStorage.getItem('imb_ops_chat_som') !== '0'; } catch (e) { return true; }
+})();
+
+function podeUsarChatPeriodo(periodo = periodoAtivo) {
+  if (!periodo || !currentUser || isEmpresaUser()) return false;
+  return isAdminUser(currentUser) || isUsuarioEscaladoNoPeriodo(periodo, currentUser);
+}
+
+function getChaveChatLido(periodoId) {
+  if (!currentUser || !periodoId) return '';
+  return `imb_ops_chat_lido_${currentUser.uid}_${periodoId}`;
+}
+
+function lerUltimoLidoChat(periodoId) {
+  const k = getChaveChatLido(periodoId);
+  if (!k) return 0;
+  try {
+    const v = Number(localStorage.getItem(k));
+    return Number.isFinite(v) && v > 0 ? v : 0;
+  } catch (e) { return 0; }
+}
+
+function salvarUltimoLidoChat(periodoId, tsMs) {
+  const k = getChaveChatLido(periodoId);
+  if (!k || !tsMs) return;
+  try { localStorage.setItem(k, String(tsMs)); } catch (e) {}
+}
+
+function atualizarBotaoSomChat() {
+  const btn = document.getElementById('btnChatSom');
+  if (!btn) return;
+  btn.textContent = chatSomAtivo ? '🔊' : '🔇';
+  btn.title = chatSomAtivo ? 'Som de notificação ativado (clique para silenciar)' : 'Som silenciado (clique para ativar)';
+}
+
+function toggleSomChatPeriodo() {
+  chatSomAtivo = !chatSomAtivo;
+  try { localStorage.setItem('imb_ops_chat_som', chatSomAtivo ? '1' : '0'); } catch (e) {}
+  atualizarBotaoSomChat();
+  toast(chatSomAtivo ? 'Som do chat ativado.' : 'Som do chat silenciado.', 'info');
+}
+
+function tocarSomNotificacaoChat() {
+  if (!chatSomAtivo) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.setValueAtTime(880, now + 0.09);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(0.07, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.25);
+    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 350);
+  } catch (e) { /* navegador bloqueou autoplay antes de interação */ }
+}
+
+function atualizarTituloAbaChat(naoLidas) {
+  if (naoLidas > 0) {
+    document.title = `(${naoLidas}) 💬 ${chatTituloOriginal}`;
+  } else {
+    document.title = chatTituloOriginal;
+  }
+}
+
+function atualizarVisibilidadeChatFlutuante() {
+  const fab = document.getElementById('btnChatPeriodoFab');
+  const drawer = document.getElementById('chatPeriodoDrawer');
+  const podeVer = Boolean(telaAtual === 'conferencia' && podeUsarChatPeriodo(periodoAtivo));
+  if (fab) fab.classList.toggle('hidden', !podeVer);
+  if (!podeVer) {
+    chatPeriodoAberto = false;
+    if (drawer) drawer.classList.add('hidden');
+    atualizarTituloAbaChat(0);
+  }
+}
+
+function inicializarChatPeriodo(periodo) {
+  chatPeriodoAberto = false;
+  const drawer = document.getElementById('chatPeriodoDrawer');
+  if (drawer) drawer.classList.add('hidden');
+  atualizarBotaoSomChat();
+  chatPeriodoIdAtual = periodo ? periodo.id : null;
+  if (periodo && periodo.id) {
+    const msgs = Array.isArray(periodo.chat_mensagens) ? periodo.chat_mensagens : [];
+    const maxTs = msgs.reduce((acc, m) => Math.max(acc, Number(m && m.criado_em_ms) || 0), 0);
+    chatUltimoNotificadoMs[periodo.id] = maxTs;
+  }
+  atualizarChatPeriodoUI(false);
+}
+
+function toggleChatPeriodo() {
+  if (!podeUsarChatPeriodo(periodoAtivo)) {
+    toast('Chat restrito aos conferentes escalados neste período e administradores.', 'error');
+    return;
+  }
+  if (chatPeriodoAberto) {
+    fecharChatPeriodo();
+  } else {
+    chatPeriodoAberto = true;
+    const drawer = document.getElementById('chatPeriodoDrawer');
+    if (drawer) drawer.classList.remove('hidden');
+    atualizarChatPeriodoUI(false);
+    setTimeout(() => {
+      const inp = document.getElementById('chatPeriodoInput');
+      if (inp) inp.focus();
+    }, 60);
+  }
+}
+
+function fecharChatPeriodo(limparTudo = false) {
+  chatPeriodoAberto = false;
+  const drawer = document.getElementById('chatPeriodoDrawer');
+  if (drawer) drawer.classList.add('hidden');
+  if (limparTudo) {
+    const fab = document.getElementById('btnChatPeriodoFab');
+    if (fab) { fab.classList.add('hidden'); fab.classList.remove('has-unread'); }
+    const badge = document.getElementById('chatPeriodoBadge');
+    if (badge) { badge.textContent = '0'; badge.classList.add('hidden'); }
+    chatPeriodoIdAtual = null;
+    atualizarTituloAbaChat(0);
+  }
+}
+
+function fmtHoraChat(isoStr, tsMs) {
+  const d = tsMs ? new Date(tsMs) : (isoStr ? new Date(isoStr) : null);
+  if (!d || isNaN(d.getTime())) return '';
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function atualizarChatPeriodoUI(permitirNotificacao = false) {
+  atualizarVisibilidadeChatFlutuante();
+  if (!periodoAtivo || !podeUsarChatPeriodo(periodoAtivo)) return;
+
+  const pid = periodoAtivo.id;
+  const msgs = (Array.isArray(periodoAtivo.chat_mensagens) ? periodoAtivo.chat_mensagens : [])
+    .filter(m => m && m.texto)
+    .slice()
+    .sort((a, b) => (Number(a.criado_em_ms) || 0) - (Number(b.criado_em_ms) || 0));
+
+  const subEl = document.getElementById('chatPeriodoSubtitulo');
+  if (subEl) {
+    const navio = operacaoAtiva ? (operacaoAtiva.navio || 'Operação') : 'Período';
+    const turno = periodoAtivo.turno_label || periodoAtivo.data || '';
+    subEl.textContent = `${navio}${turno ? ' • ' + turno : ''}`;
+  }
+
+  const escEl = document.getElementById('chatPeriodoEscalados');
+  if (escEl) {
+    const eq = Array.isArray(periodoAtivo.equipe) ? periodoAtivo.equipe : [];
+    const nomes = eq.map(m => String((m && m.nome) || '').trim().split(/\s+/)[0]).filter(Boolean);
+    escEl.textContent = nomes.length > 0
+      ? `👥 Escalados (${nomes.length}): ${nomes.join(', ')}`
+      : '👥 Nenhum conferente escalado neste período';
+  }
+
+  const maxTs = msgs.reduce((acc, m) => Math.max(acc, Number(m.criado_em_ms) || 0), 0);
+  const meuUid = currentUser ? currentUser.uid : '';
+
+  if (chatPeriodoAberto && telaAtual === 'conferencia') {
+    if (maxTs > 0) {
+      salvarUltimoLidoChat(pid, maxTs);
+      chatUltimoNotificadoMs[pid] = Math.max(chatUltimoNotificadoMs[pid] || 0, maxTs);
+    }
+  }
+
+  const ultimoLido = lerUltimoLidoChat(pid);
+  const naoLidas = chatPeriodoAberto
+    ? 0
+    : msgs.filter(m => m.uid !== meuUid && (Number(m.criado_em_ms) || 0) > ultimoLido).length;
+
+  const fab = document.getElementById('btnChatPeriodoFab');
+  const badge = document.getElementById('chatPeriodoBadge');
+  if (badge) {
+    badge.textContent = naoLidas > 99 ? '99+' : String(naoLidas);
+    badge.classList.toggle('hidden', naoLidas <= 0);
+  }
+  if (fab) fab.classList.toggle('has-unread', naoLidas > 0);
+  if (telaAtual === 'conferencia') atualizarTituloAbaChat(naoLidas);
+
+  if (permitirNotificacao && !chatPeriodoAberto && telaAtual === 'conferencia') {
+    const ultNotif = chatUltimoNotificadoMs[pid] || 0;
+    const novasOutros = msgs.filter(m => m.uid !== meuUid && (Number(m.criado_em_ms) || 0) > ultNotif);
+    if (novasOutros.length > 0) {
+      const ultima = novasOutros[novasOutros.length - 1];
+      chatUltimoNotificadoMs[pid] = Number(ultima.criado_em_ms) || Date.now();
+      tocarSomNotificacaoChat();
+      const primeiroNome = String(ultima.autor_nome || 'Conferente').trim().split(/\s+/)[0];
+      const preview = String(ultima.texto || '').slice(0, 55) + (String(ultima.texto || '').length > 55 ? '…' : '');
+      toast(`💬 ${primeiroNome}: ${preview}`, 'info');
+    }
+  }
+
+  const box = document.getElementById('chatPeriodoMensagens');
+  if (!box) return;
+  if (msgs.length === 0) {
+    box.innerHTML = '<div class="chat-empty">Nenhuma mensagem neste período ainda.<br>Envie um aviso para a equipe escalada!</div>';
+    return;
+  }
+
+  const estavaNoFinal = (box.scrollHeight - box.scrollTop - box.clientHeight) < 60;
+  box.innerHTML = msgs.map(m => {
+    const minha = m.uid === meuUid;
+    const autor = esc(m.autor_nome || 'Conferente');
+    const adminTag = m.is_admin ? '<span class="chat-msg-admin-tag">ADMIN</span>' : '';
+    const hora = fmtHoraChat(m.criado_em, m.criado_em_ms);
+    return `
+      <div class="chat-msg ${minha ? 'mine' : 'other'}">
+        <div class="chat-msg-meta">
+          <span class="chat-msg-author">${minha ? 'Você' : autor}${adminTag}</span>
+          <span class="chat-msg-time">${hora}</span>
+        </div>
+        <div class="chat-msg-text">${esc(m.texto)}</div>
+      </div>`;
+  }).join('');
+
+  if (chatPeriodoAberto || estavaNoFinal) {
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+async function enviarMensagemChatPeriodo(e) {
+  if (e) e.preventDefault();
+  if (!periodoAtivo || !podeUsarChatPeriodo(periodoAtivo)) {
+    toast('Apenas conferentes escalados neste período e administradores podem enviar mensagens.', 'error');
+    return;
+  }
+
+  const inp = document.getElementById('chatPeriodoInput');
+  const btn = document.getElementById('btnChatEnviar');
+  if (!inp) return;
+  const texto = inp.value.trim();
+  if (!texto) return;
+  if (texto.length > 500) {
+    toast('Mensagem muito longa (máximo 500 caracteres).', 'error');
+    return;
+  }
+
+  const agoraMs = Date.now();
+  const autorNome = (perfilUsuario && perfilUsuario.nome)
+    ? perfilUsuario.nome
+    : (currentUser && currentUser.email ? currentUser.email : 'Conferente');
+
+  const novaMsg = {
+    id: 'msg_' + agoraMs.toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+    uid: currentUser.uid,
+    autor_nome: autorNome,
+    is_admin: isAdminUser(currentUser),
+    texto,
+    criado_em: new Date(agoraMs).toISOString(),
+    criado_em_ms: agoraMs
+  };
+
+  if (btn) btn.disabled = true;
+  try {
+    await db.collection(COL.PERIODOS).doc(periodoAtivo.id).update({
+      chat_mensagens: firebase.firestore.FieldValue.arrayUnion(novaMsg)
+    });
+    salvarUltimoLidoChat(periodoAtivo.id, agoraMs);
+    chatUltimoNotificadoMs[periodoAtivo.id] = Math.max(chatUltimoNotificadoMs[periodoAtivo.id] || 0, agoraMs);
+    inp.value = '';
+    inp.focus();
+  } catch (err) {
+    toast('Erro ao enviar mensagem: ' + (err.message || err), 'error');
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
